@@ -4,7 +4,7 @@
 //   answer -> sort it (Nebius #2), make the card, reply with QR + page URL
 // Same brain serves the Linq webhook and POST /api/brain (web tester).
 
-import { findUrl, readEvent } from './event.js';
+import { findUrl, readEvent, describeEvent } from './event.js';
 import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
 import { BUTTON_LABELS } from './fields.js';
 import { createCard } from './store.js';
@@ -51,6 +51,19 @@ function askFor(event) {
   ].join('\n');
 }
 
+const ASK_EVENT_NAME =
+  "That page didn't let me in. What's the event called? A few words about it help too, " +
+  'e.g. "Frieze London, an art fair".';
+
+function startAnswer(senderKey, event) {
+  sessions.set(senderKey, { step: 'answer', event, telemetry: [] });
+  const vibe = event.vibe ? ` Looks like ${event.vibe}.` : '';
+  return {
+    replies: [`Got it: "${event.eventName}".${vibe}\n${askFor(event)}`],
+    telemetry: event.telemetry ? [event.telemetry] : [],
+  };
+}
+
 export async function handleMessage(senderKey, text, publicUrl) {
   const msg = String(text ?? '').trim();
   const session = sessions.get(senderKey);
@@ -62,21 +75,23 @@ export async function handleMessage(senderKey, text, publicUrl) {
     return { replies: [ASK_LINK] };
   }
 
-  // A link while waiting for one: read the event.
-  if (url && (!session || session.step === 'link')) {
+  // A link while waiting for one (or instead of the event's name): read the event.
+  if (url && (!session || session.step === 'link' || session.step === 'eventName')) {
     let event;
     try {
       event = await readEvent(url);
     } catch (err) {
-      console.error("Reading event failed:", err.message);
-      return { replies: ["I couldn't open that link. Can you send the event page URL again?"] };
+      // The page refused us or could not be reached: ask what the event is instead.
+      console.error('Reading event failed:', err.message);
+      sessions.set(senderKey, { step: 'eventName', url });
+      return { replies: [ASK_EVENT_NAME] };
     }
-    sessions.set(senderKey, { step: 'answer', event, telemetry: [] });
-    const vibe = event.vibe ? ` Looks like ${event.vibe}.` : '';
-    return {
-      replies: [`Got it: "${event.eventName}".${vibe}\n${askFor(event)}`],
-      telemetry: event.telemetry ? [event.telemetry] : [],
-    };
+    return startAnswer(senderKey, event);
+  }
+
+  // The page could not be opened, so they told us the event's name.
+  if (session?.step === 'eventName') {
+    return startAnswer(senderKey, await describeEvent(session.url, msg));
   }
 
   // The one-message answer (or the follow-up with just the name).

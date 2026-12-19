@@ -54,7 +54,12 @@ check('Palette stays near the event hue', pal.blobs.every((c) => {
   return Math.min(Math.abs(h - 15), 360 - Math.abs(h - 15)) <= 12;
 }), pal.blobs.join(' '));
 
-const fixture = http.createServer((_, res) => {
+const fixture = http.createServer((req, res) => {
+  // Like an event site that refuses automated visits.
+  if (req.url.startsWith('/blocked')) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    return res.end('Forbidden');
+  }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
   res.end(FAKE_EVENT);
 });
@@ -159,6 +164,16 @@ try {
   const s2 = await brain('Test Demo', 'sentence-tester');
   check('Name follow-up makes the card', s2.card?.profile.name === 'Test Demo', s2.card?.profile.name);
   check('Earlier handle is kept after the follow-up', s2.card?.profile.links.some((l) => l.url === 'https://x.com/testest'));
+
+  // A site that refuses us: ask for the event's name and carry on.
+  await brain('START', 'blocked-tester');
+  const b1 = await brain(`http://127.0.0.1:${fixturePort}/blocked/art-fair`, 'blocked-tester');
+  check('Blocked page asks for the event name', /What's the event called/.test(b1.replies?.[0] ?? ''), b1.replies?.[0]);
+  const b2 = await brain('Test Art Fair, an art fair in a park', 'blocked-tester');
+  check('Event name from the attendee is used', /Got it: "Test Art Fair"/.test(b2.replies?.[0] ?? ''), b2.replies?.[0]?.split('\n')[0]);
+  check('Then asks for the profile as usual', (b2.replies?.[0] ?? '').includes('• Your name'));
+  const b3 = await brain('Test Demo\nCurator\nlinkedin.com/in/testdemo', 'blocked-tester');
+  check('Card is made for the described event', b3.card?.event.eventName === 'Test Art Fair', b3.card?.event.eventName);
 
   // A brand-new process (like a restarted server) can still read the card.
   const fromDisk = execFileSync(process.execPath, [

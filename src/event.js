@@ -118,14 +118,26 @@ export async function readEvent(url) {
   const meta = metaTags(html);
   const title = titleFallback(html, meta);
   const brand = brandColor(meta);
+  const text = `${title ?? ''}\n${meta['og:description'] ?? ''}\n${htmlToText(html)}`;
+  return buildEvent({ url, text, name: title || parsed.hostname, brand });
+}
 
+// Some event sites refuse automated visits. Then the attendee tells us the
+// event's name (and maybe a few words about it), and we read that instead.
+export async function describeEvent(url, description) {
+  const said = String(description).replace(/\s+/g, ' ').trim().slice(0, 300);
+  const name = said.split(/[,.(–—-]\s|\s[(–—-]\s?/)[0].slice(0, 60) || said.slice(0, 60);
+  const text = `The page could not be opened. The attendee describes the event as: "${said}"`;
+  return buildEvent({ url, text, name, brand: null, described: true });
+}
+
+async function buildEvent({ url, text, name, brand, described = false }) {
   if (nebiusReady()) {
     try {
-      const text = `${title ?? ''}\n${meta['og:description'] ?? ''}\n${htmlToText(html)}`;
       const { json, telemetry } = await analyzeEventWithNebius(text, url);
       return {
         url,
-        eventName: String(json.eventName || '').trim() || title || parsed.hostname,
+        eventName: String(json.eventName || '').trim() || name,
         date: json.date || null,
         place: json.place || null,
         vibe: String(json.vibe || '').trim() || null,
@@ -133,7 +145,7 @@ export async function readEvent(url) {
         fields: pickFields(json.fields),
         kind: EVENT_KINDS.includes(json.kind) ? json.kind : kindFromTheme(json.theme),
         brand,
-        source: 'nebius',
+        source: described ? 'nebius-described' : 'nebius',
         telemetry,
       };
     } catch (err) {
@@ -144,7 +156,7 @@ export async function readEvent(url) {
 
   return {
     url,
-    eventName: title || parsed.hostname,
+    eventName: name,
     date: null,
     place: null,
     vibe: null,
@@ -152,7 +164,7 @@ export async function readEvent(url) {
     fields: pickFields([]),
     kind: 'work',
     brand,
-    source: 'fallback',
+    source: described ? 'described' : 'fallback',
     telemetry: null,
   };
 }
