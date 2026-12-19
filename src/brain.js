@@ -5,11 +5,11 @@
 // Same brain serves the Linq webhook and POST /api/brain (web tester).
 
 import { findUrl, readEvent } from './event.js';
-import { parseProfile } from './profile.js';
+import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
 import { ASK_LABELS } from './fields.js';
 import { createCard } from './store.js';
 
-const sessions = new Map(); // senderKey -> { step, event }
+const sessions = new Map(); // senderKey -> { step: 'answer' | 'name', event, telemetry, partial? }
 
 const ASK_LINK = "Hi, I'm Hello Tag. Send me the link to the event you're going to.";
 
@@ -35,14 +35,14 @@ export async function handleMessage(senderKey, text, publicUrl) {
   }
 
   // A link while waiting for one: read the event.
-  if (url && (!session || session.step !== 'answer')) {
+  if (url && (!session || session.step === 'link')) {
     let event;
     try {
       event = await readEvent(url);
     } catch {
       return { replies: ["I couldn't open that link. Can you send the event page URL again?"] };
     }
-    sessions.set(senderKey, { step: 'answer', event });
+    sessions.set(senderKey, { step: 'answer', event, telemetry: [] });
     const vibe = event.vibe ? ` Looks like ${event.vibe}.` : '';
     return {
       replies: [`Got it: "${event.eventName}".${vibe} ${askFor(event)}`],
@@ -50,23 +50,34 @@ export async function handleMessage(senderKey, text, publicUrl) {
     };
   }
 
-  // The one-message answer.
-  if (session?.step === 'answer') {
-    let result;
-    try {
-      result = await parseProfile(msg, session.event.fields);
-    } catch {
-      return { replies: ['Sorry, I had trouble reading that. Could you send it again?'] };
+  // The one-message answer (or the follow-up with just the name).
+  if (session?.step === 'answer' || session?.step === 'name') {
+    let profile;
+    let telemetry = null;
+    if (session.step === 'name' && looksLikeName(msg)) {
+      // They answered "What name should go on your tag?" with just a name.
+      profile = { ...session.partial, name: msg.trim() };
+    } else {
+      try {
+        ({ profile, telemetry } = await parseProfile(msg, session.event.fields));
+      } catch {
+        return { replies: ['Sorry, I had trouble reading that. Could you send it again?'] };
+      }
+      if (session.partial) profile = mergeProfiles(session.partial, profile);
     }
-    const { profile, telemetry } = result;
+    if (telemetry) session.telemetry.push(telemetry);
+
     if (!profile.name) {
-      return { replies: [`I couldn't find your name. ${askFor(session.event)}`] };
+      // Keep what we understood and only ask for the missing name.
+      session.step = 'name';
+      session.partial = profile;
+      return { replies: ['Almost done. What name should go on your tag?'], telemetry: telemetry ? [telemetry] : [] };
     }
 
     const card = createCard({
       profile,
       event: session.event,
-      telemetry: [session.event.telemetry, telemetry].filter(Boolean),
+      telemetry: [session.event.telemetry, ...session.telemetry].filter(Boolean),
     });
     sessions.delete(senderKey);
     const cardUrl = `${publicUrl}/p/${card.id}`;

@@ -68,6 +68,29 @@ function fallbackParse(message, asked) {
   return { name: lines[0] ?? null, current: lines.slice(1).join(', ') || null, links, excluded };
 }
 
+// A name is short. A sentence in the name slot means we misread the answer,
+// so we ask for the name instead of printing the sentence on a card.
+export function looksLikeName(s) {
+  const v = String(s ?? '').trim();
+  return Boolean(v) && v.length <= 40 && v.split(/\s+/).length <= 6 && !/[\n@]|https?:/i.test(v);
+}
+
+// Combine an earlier partial answer with a newer one (newer values win).
+export function mergeProfiles(older, newer) {
+  const excluded = [...new Set([...(older.excluded ?? []), ...(newer.excluded ?? [])])];
+  const byType = new Map([...older.links, ...newer.links].map((l) => [l.type, l]));
+  for (const e of excluded) byType.delete(e);
+  const main = [newer.main, older.main].find((t) => t && byType.has(t)) ?? byType.keys().next().value ?? null;
+  const links = main ? [byType.get(main), ...[...byType.values()].filter((l) => l.type !== main)] : [];
+  return {
+    name: newer.name || older.name || null,
+    current: newer.current || older.current || null,
+    links: links.slice(0, 5),
+    main,
+    excluded,
+  };
+}
+
 export async function parseProfile(message, asked) {
   let raw;
   let telemetry = null;
@@ -94,7 +117,7 @@ export async function parseProfile(message, asked) {
 
   return {
     profile: {
-      name: String(raw.name || '').trim().slice(0, 60) || null,
+      name: looksLikeName(raw.name) ? String(raw.name).trim() : null,
       current: String(raw.current || '').trim().slice(0, 140) || null,
       links: order.slice(0, 5).map((type) => ({ type, url: links[type] })),
       main,

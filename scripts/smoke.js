@@ -65,12 +65,12 @@ const app = createApp({ publicUrl: () => `http://127.0.0.1:${appPort}` });
 appPort = await listen(app);
 const base = `http://127.0.0.1:${appPort}`;
 
-const brain = async (text) => {
+const brain = async (text, from = 'smoke-tester') => {
   const t0 = performance.now();
   const r = await fetch(`${base}/api/brain`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: 'smoke-tester', text }),
+    body: JSON.stringify({ from, text }),
   });
   const out = await r.json();
   out.ms = Math.round(performance.now() - t0);
@@ -95,7 +95,7 @@ try {
   check('Asks for name and what they work on', ask.includes('your name') && ask.includes("what you're working on"));
 
   const r2 = await brain('linkedin.com/in/aki-demo');
-  check('Missing name is asked again', /couldn't find your name/.test(r2.replies?.[0] ?? ''));
+  check('Missing name is asked again', /What name should go on your tag/.test(r2.replies?.[0] ?? ''));
 
   const r3 = await brain(
     'Aki Demo\nBuilding tiny iMessage tools\n' +
@@ -125,6 +125,19 @@ try {
   const vcf = await fetch(`${cardUrl}/contact.vcf`);
   const vtext = await vcf.text();
   check('Contact file works', vcf.status === 200 && vtext.startsWith('BEGIN:VCARD') && vtext.includes('FN:Aki Demo'));
+
+  // The one-line sentence that used to end up in the name slot.
+  await brain('START', 'sentence-tester');
+  await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'sentence-tester');
+  const s1 = await brain(
+    'Name is Test Demo, working on AI Field, LinkedIn and X handles are @testest',
+    'sentence-tester',
+  );
+  check('Sentence is not used as a name', !s1.card && /What name should go on your tag/.test(s1.replies?.[0] ?? ''),
+    s1.replies?.[0]);
+  const s2 = await brain('Test Demo', 'sentence-tester');
+  check('Name follow-up makes the card', s2.card?.profile.name === 'Test Demo', s2.card?.profile.name);
+  check('Earlier handle is kept after the follow-up', s2.card?.profile.links.some((l) => l.url === 'https://x.com/testest'));
 
   // A brand-new process (like a restarted server) can still read the card.
   const fromDisk = execFileSync(process.execPath, [
