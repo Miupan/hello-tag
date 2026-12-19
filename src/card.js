@@ -78,25 +78,25 @@ export async function renderCardPage(card, publicUrl) {
   const main = p.links[0];
   const rest = p.links.slice(1);
 
+  const vcfUrl = `${cardUrl}/contact.vcf`;
+
   const mainRow = main
-    ? `<a class="main x" style="--d:.32s" href="${esc(main.url)}" target="_blank" rel="noopener noreferrer">
-        <span><span class="lb">${esc(LABEL[main.type].toUpperCase())}</span>
-        <span class="vl">${esc(VERB[main.type])}</span></span><span class="arr" aria-hidden="true">↗</span></a>`
+    ? `<a class="main x tap" style="--d:.32s" href="${esc(main.url)}" target="_blank" rel="noopener noreferrer">
+        <span class="mi">${icon(ICON[main.type])}<span class="vl">${esc(VERB[main.type])}</span></span><span class="arr" aria-hidden="true">↗</span></a>`
     : '';
 
-  const restIcons = rest.length
-    ? `<div class="icons x" style="--d:.4s">${rest
-        .map(
-          (l) =>
-            `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(LABEL[l.type])}">${icon(ICON[l.type])}</a>`,
-        )
-        .join('')}</div>`
-    : '';
+  // Secondary links, then "Add to contacts", as round icon buttons.
+  const restIcons = `<div class="icons x" style="--d:.4s">${rest
+    .map(
+      (l) =>
+        `<a class="tap" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(LABEL[l.type])}">${icon(ICON[l.type])}</a>`,
+    )
+    .join('')}<a class="tap" href="${esc(vcfUrl)}" aria-label="Add to contacts">${icon('address-book')}</a></div>`;
 
   const backRows = p.links
     .map(
       (l) =>
-        `<a class="row" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon(ICON[l.type])}${esc(LABEL[l.type])}<span class="hd">${esc(displayHandle(l.type, l.url))}</span></a>`,
+        `<a class="row tap" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon(ICON[l.type])}${esc(LABEL[l.type])}<span class="hd">${esc(displayHandle(l.type, l.url))}</span><span class="arr" aria-hidden="true">↗</span></a>`,
     )
     .join('');
 
@@ -121,7 +121,7 @@ export async function renderCardPage(card, publicUrl) {
   .inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
            transition: transform .7s cubic-bezier(.3,.7,.2,1); }
   .flip.back .inner { transform: rotateY(180deg); }
-  .face { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; isolation: isolate;
+  .face { position: absolute; inset: 0; border-radius: 0; overflow: hidden; isolation: isolate;
           backface-visibility: hidden; -webkit-backface-visibility: hidden; background: ${pal.bg};
           padding: 20px 20px 18px; display: flex; flex-direction: column; }
   .face.b { transform: rotateY(180deg); }
@@ -149,34 +149,71 @@ export async function renderCardPage(card, publicUrl) {
   .fields { display: flex; gap: 20px; margin-top: 18px; }
   .fields > div:first-child { flex: 1; min-width: 0; }
   .hr { border-top: .5px solid rgba(255,255,255,.3); margin: 18px 0 14px; }
-  .main { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-  .main .vl { font-weight: 600; }
-  .arr { font-size: 20px; }
+  /* Link rows reach the card's left and right edges, so the tap light does too. */
+  .main { display: flex; align-items: center; justify-content: space-between; min-height: 48px;
+          margin: 0 -20px; padding: 0 20px; }
+  .main .mi { display: flex; align-items: center; gap: 10px; }
+  .main .mi .ic { font-size: 20px; }
+  .main .vl { font-weight: 600; margin: 0; }
+  .arr { font-size: 18px; opacity: .9; }
   .icons { display: flex; gap: 4px; margin-top: 8px; margin-left: -10px; }
-  .icons a { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; opacity: .85; }
+  .icons a { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px;
+             border-radius: 50%; }
   .qrbox { margin: auto auto 0; background: #fff; padding: 10px; width: 148px; }
   .qrbox svg { display: block; width: 100%; height: auto; }
   .scan { text-align: center; font-size: 12px; opacity: .7; margin-top: 8px; }
   .info { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; border: 0;
-          background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
+          border-radius: 50%; background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
   .info span { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.8);
                font: 600 13px/19px Georgia, serif; text-align: center; font-style: italic; }
-  .done { align-self: flex-end; border: 0; background: none; color: #fff; font-family: inherit;
-          font-size: 15px; font-weight: 600;
-          min-height: 44px; padding: 0 4px; cursor: pointer; }
+  .done { align-self: flex-end; border: 0; border-radius: 10px; background: none; color: #fff;
+          font-family: inherit; font-size: 15px; font-weight: 600;
+          min-height: 44px; padding: 0 10px; margin-right: -10px; cursor: pointer; }
   .row { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 15px;
-         border-bottom: .5px solid rgba(255,255,255,.22); }
+         margin: 0 -20px; padding: 0 20px;
+         background: linear-gradient(rgba(255,255,255,.22), rgba(255,255,255,.22))
+                     center bottom / calc(100% - 40px) .5px no-repeat; }
   .ic { flex: none; }
   .row .ic { font-size: 20px; }
   .brand .ic, .add .ic { font-size: 18px; }
   .row .hd { margin-left: auto; opacity: .7; font-size: 13px; }
-  .add { margin-top: 22px; background: #fff; color: #111; font-weight: 600; font-size: 15px;
+  .row .arr { margin-left: 12px; }
+  .add { margin-top: 22px; background: rgba(255,255,255,.12); color: #fff;
+         border: 1px solid rgba(255,255,255,.35); font-weight: 600; font-size: 15px;
          min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  /* Tap light: a soft glow that grows from the touch point and fades. */
+  .tap { position: relative; overflow: hidden; isolation: isolate; -webkit-tap-highlight-color: transparent; }
+  .info.tap { position: absolute; }
+  .tap::after {
+    content: ''; position: absolute; left: var(--rx, 50%); top: var(--ry, 50%); z-index: -1;
+    width: 200%; aspect-ratio: 1; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle,
+      rgba(255,255,255,.28) 0%, rgba(255,255,255,.18) 30%,
+      rgba(255,255,255,.08) 52%, rgba(255,255,255,0) 70%);
+    transform: translate(-50%, -50%) scale(0); opacity: 0;
+  }
+  /* Long rows: an oval glow that spills softly past the top and bottom edges. */
+  .main.tap, .row.tap { overflow: visible; }
+  .main.tap::after, .row.tap::after {
+    width: 170%; height: 320%; aspect-ratio: auto;
+    background: radial-gradient(ellipse closest-side,
+      rgba(255,255,255,.26) 0%, rgba(255,255,255,.16) 35%,
+      rgba(255,255,255,.06) 70%, rgba(255,255,255,0) 100%);
+  }
+  .rip::after { animation: rip 1.1s cubic-bezier(.25,.6,.3,1); }
+  @keyframes rip {
+    0%   { transform: translate(-50%, -50%) scale(.15); opacity: 0; }
+    18%  { opacity: 1; }
+    55%  { opacity: .85; }
+    100% { transform: translate(-50%, -50%) scale(1.25); opacity: 0; }
+  }
   .foot { margin-top: auto; font: 11px/1.6 ui-monospace, SFMono-Regular, monospace; opacity: .6; }
   @media (prefers-reduced-motion: reduce) {
     .bl { animation: none; }
     .x { animation-duration: .01s; animation-delay: 0s; }
     .inner { transition: none; }
+    .rip::after { animation: none; }
   }
 </style>
 </head>
@@ -203,14 +240,14 @@ export async function renderCardPage(card, publicUrl) {
       ${restIcons}
       <div class="qrbox x" style="--d:.48s" role="img" aria-label="QR code for this card">${qrSvg}</div>
       <div class="scan x" style="--d:.5s">Scan to connect</div>
-      <button class="info" type="button" aria-label="Show all links and details" onclick="flipCard(true)"><span>i</span></button>
+      <button class="info tap" type="button" aria-label="Show all links and details" onclick="flipCard(true)"><span>i</span></button>
     </section>
     <section class="face b" aria-label="All links">
       ${blobs(pal)}
-      <button class="done" type="button" onclick="flipCard(false)">Done</button>
+      <button class="done tap" type="button" onclick="flipCard(false)">Done</button>
       <span class="lb" style="margin-top:6px">ALL LINKS</span>
       <div style="margin-top:6px">${backRows || '<p style="opacity:.7">No links shared.</p>'}</div>
-      <a class="add" href="${esc(`${cardUrl}/contact.vcf`)}">${icon('address-book')}Add to contacts</a>
+      <a class="add tap" href="${esc(vcfUrl)}">${icon('address-book')}Add to contacts</a>
       <div class="foot">Made with one text<br>${telemetryLine(card.telemetry)}</div>
     </section>
   </div>
@@ -219,6 +256,20 @@ export async function renderCardPage(card, publicUrl) {
   function flipCard(back) {
     document.getElementById('flip').classList.toggle('back', back);
   }
+  // Soft light that grows from where the finger touched (center for keyboard).
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.tap');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--rx', (e.clientX - r.left) + 'px');
+    el.style.setProperty('--ry', (e.clientY - r.top) + 'px');
+    el.classList.remove('rip');
+    void el.offsetWidth;
+    el.classList.add('rip');
+  });
+  document.addEventListener('animationend', (e) => {
+    if (e.animationName === 'rip') e.target.classList.remove('rip');
+  });
 </script>
 </body>
 </html>`;
