@@ -30,9 +30,12 @@ export function allowNebiusCall() {
   return allow('nebius', nebiusPerHour(), 3_600_000);
 }
 
-// Railway's proxy adds the caller's address as the last X-Forwarded-For entry;
-// earlier entries can be written by the caller, so they are not trusted.
+// Railway's public edge overwrites X-Real-IP with the caller's address, so it
+// comes first. X-Forwarded-For can end with an edge proxy's address on
+// Railway, so its last entry is only a fallback for other hosts.
 export function clientAddress(req) {
+  const real = String(req.headers['x-real-ip'] ?? '').trim();
+  if (real) return real;
   const fwd = String(req.headers['x-forwarded-for'] ?? '')
     .split(',')
     .map((s) => s.trim())
