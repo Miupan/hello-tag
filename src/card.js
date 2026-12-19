@@ -110,7 +110,9 @@ export async function renderCardPage(card, publicUrl) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(p.current ?? ev.eventName)}">
 <meta property="og:url" content="${esc(cardUrl)}">
-<meta property="og:image" content="${esc(`${cardUrl}/qr.png`)}">
+<meta property="og:image" content="${esc(`${cardUrl}/card.png`)}">
+<meta property="og:image:width" content="800">
+<meta property="og:image:height" content="1400">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #000; color: #fff; }

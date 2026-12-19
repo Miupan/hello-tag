@@ -127,8 +127,8 @@ export async function handleMessage(senderKey, text, publicUrl) {
     sessions.delete(senderKey);
     const cardUrl = `${publicUrl}/p/${card.id}`;
     return {
-      replies: ['Done! Show this QR at the event.', cardUrl],
-      media: [`${cardUrl}/qr.png`],
+      replies: ['Done! Here is your card. Show its QR at the event.', cardUrl],
+      media: [`${cardUrl}/card.png`],
       telemetry: telemetry ? [telemetry] : [],
       card,
     };

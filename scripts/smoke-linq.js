@@ -110,7 +110,7 @@ try {
   await inbound('Aki Demo\nBuilding tiny iMessage tools\nlinkedin.com/in/aki-demo @aki_builds');
   const fin = replies().slice(before);
   const ms = Math.round(performance.now() - t0);
-  check('Card sent as text + QR image', fin[0]?.body.message.parts[0].type === 'text' && fin[0]?.body.message.parts[1]?.type === 'media');
+  check('Card sent as text + card image', fin[0]?.body.message.parts[0].type === 'text' && /\/card\.png$/.test(fin[0]?.body.message.parts[1]?.url ?? ''));
   check('QR image URL is ours', fin[0]?.body.message.parts[1]?.url?.startsWith(`${base}/p/`));
   check('Card link sent on its own for a preview', /^http.*\/p\/[\w-]+$/.test(fin[1]?.body.message.parts[0].value ?? ''));
   check('No consecutive text parts', fin.every((m) => m.body.message.parts.every((p, i, a) => !(i && p.type === 'text' && a[i - 1].type === 'text'))));

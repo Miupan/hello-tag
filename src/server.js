@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import QRCode from 'qrcode';
+import { cardImage } from './cardimage.js';
 import { getCard } from './store.js';
 import { renderCardPage, renderVCard } from './card.js';
 import { renderCompanion } from './companion.js';
@@ -79,7 +80,7 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
         return json(res, 200, { turns: recentTurns() });
       }
 
-      const m = path.match(/^\/p\/([\w-]+)(\/qr\.png|\/contact\.vcf)?$/);
+      const m = path.match(/^\/p\/([\w-]+)(\/qr\.png|\/card\.png|\/contact\.vcf)?$/);
       if (req.method === 'GET' && m) {
         const card = getCard(m[1]);
         if (!card) return send(res, 404, 'text/plain', 'Not found');
@@ -87,6 +88,11 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
         if (m[2] === '/qr.png') {
           const png = await QRCode.toBuffer(`${publicUrl()}/p/${card.id}`, { width: 480, margin: 2 });
           return send(res, 200, 'image/png', png);
+        }
+        if (m[2] === '/card.png') {
+          return send(res, 200, 'image/png', await cardImage(card, publicUrl()), {
+            'Cache-Control': 'public, max-age=86400',
+          });
         }
         if (m[2] === '/contact.vcf') {
           const safe = card.profile.name.replace(/[^\w.-]+/g, '-').slice(0, 40) || 'contact';

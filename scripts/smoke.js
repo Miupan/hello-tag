@@ -217,17 +217,22 @@ try {
   ], { env: process.env }).toString();
   check('Card survives a restart', fromDisk === 'Aki Demo', fromDisk);
 
-  const qr = await fetch(r3.media?.[0]);
-  const png = Buffer.from(await qr.arrayBuffer());
-  check('QR image is a PNG',
-    qr.status === 200 && png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-    `${png.length} bytes`);
+  check('Chat sends the card image', /\/card\.png$/.test(r3.media?.[0] ?? ''), r3.media?.[0]);
+  const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const img = await fetch(r3.media?.[0]);
+  const png = Buffer.from(await img.arrayBuffer());
+  check('Card image is a PNG', img.status === 200 && png.subarray(0, 8).equals(PNG_SIG), `${png.length} bytes`);
+  check('Card image is 800 x 1400', png.readUInt32BE(16) === 800 && png.readUInt32BE(20) === 1400,
+    `${png.readUInt32BE(16)} x ${png.readUInt32BE(20)}`);
+  check('Link preview uses the card image', html.includes(`/p/${card.id}/card.png`));
+  const qr = await fetch(`${base}/p/${card.id}/qr.png`);
+  check('Bare QR image still works', qr.status === 200);
 
   await mkdir('out', { recursive: true });
   await writeFile('out/card.html', html);
-  await writeFile('out/qr.png', png);
+  await writeFile('out/card.png', png);
   await writeFile('out/contact.vcf', vtext);
-  console.log('\nSaved out/card.html, out/qr.png and out/contact.vcf');
+  console.log('\nSaved out/card.html, out/card.png and out/contact.vcf');
 } finally {
   app.close();
   fixture.close();
