@@ -131,6 +131,8 @@ export async function readEvent(url) {
         vibe: String(json.vibe || '').trim() || null,
         theme: THEMES.includes(json.theme) ? json.theme : 'business',
         fields: pickFields(json.fields),
+        // Show "role · company" above the name, or "HELLO, I'M" when work does not matter.
+        showRole: typeof json.showRole === 'boolean' ? json.showRole : json.theme !== 'fun',
         brand,
         source: 'nebius',
         telemetry,
@@ -149,6 +151,7 @@ export async function readEvent(url) {
     vibe: null,
     theme: 'business',
     fields: pickFields([]),
+    showRole: true,
     brand,
     source: 'fallback',
     telemetry: null,

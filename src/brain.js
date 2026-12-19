@@ -19,7 +19,7 @@ function listJoin(items) {
 }
 
 function askFor(event) {
-  const items = ['name', 'current', ...event.fields].map((f) => ASK_LABELS[f]);
+  const items = ['name', ...(event.showRole ? ['role'] : []), 'current', ...event.fields].map((f) => ASK_LABELS[f]);
   return `Please send ${listJoin(items)} in one message.`;
 }
 
@@ -60,7 +60,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
       profile = { ...session.partial, name: msg.trim() };
     } else {
       try {
-        ({ profile, telemetry } = await parseProfile(msg, session.event.fields));
+        ({ profile, telemetry } = await parseProfile(msg, session.event.fields, session.event.showRole));
       } catch (err) {
         console.error("Reading answer failed:", err.message);
         return { replies: ['Sorry, I had trouble reading that. Could you send it again?'] };

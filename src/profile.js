@@ -70,6 +70,11 @@ function fallbackParse(message, asked) {
 
 // A name is short. A sentence in the name slot means we misread the answer,
 // so we ask for the name instead of printing the sentence on a card.
+export function looksLikeRole(s) {
+  const v = String(s ?? '').trim();
+  return Boolean(v) && v.length <= 48 && !/[\n@]|https?:/i.test(v);
+}
+
 export function looksLikeName(s) {
   const v = String(s ?? '').trim();
   return Boolean(v) && v.length <= 40 && v.split(/\s+/).length <= 6 && !/[\n@]|https?:/i.test(v);
@@ -84,6 +89,7 @@ export function mergeProfiles(older, newer) {
   const links = main ? [byType.get(main), ...[...byType.values()].filter((l) => l.type !== main)] : [];
   return {
     name: newer.name || older.name || null,
+    role: newer.role || older.role || null,
     current: newer.current || older.current || null,
     links: links.slice(0, 5),
     main,
@@ -91,13 +97,13 @@ export function mergeProfiles(older, newer) {
   };
 }
 
-export async function parseProfile(message, asked) {
+export async function parseProfile(message, asked, askRole = false) {
   let raw;
   let telemetry = null;
 
   if (nebiusReady()) {
     try {
-      const out = await parseProfileWithNebius(message, asked);
+      const out = await parseProfileWithNebius(message, asked, askRole);
       raw = out.json;
       telemetry = out.telemetry;
     } catch (err) {
@@ -122,6 +128,7 @@ export async function parseProfile(message, asked) {
   return {
     profile: {
       name: looksLikeName(raw.name) ? String(raw.name).trim() : null,
+      role: looksLikeRole(raw.role) ? String(raw.role).trim() : null,
       current: String(raw.current || '').trim().slice(0, 140) || null,
       links: order.slice(0, 5).map((type) => ({ type, url: links[type] })),
       main,

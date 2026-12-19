@@ -99,7 +99,8 @@ Reply with JSON only, no prose:
   "place": string | null,
   "vibe": string,
   "theme": "business" | "tech" | "creative" | "fun",
-  "fields": string[]
+  "fields": string[],
+  "showRole": boolean
 }
 Rules:
 - "vibe": a short English noun phrase, e.g. "a casual, business-leaning meetup".
@@ -107,6 +108,9 @@ Rules:
   linkedin: business, hiring, careers. x: tech, community, fandom, conventions.
   instagram: art, fashion, creative scenes. github: hackathons, developer events.
   website: design, freelance, portfolios.
+- "showRole": true when job titles and companies help people connect (business, careers,
+  professional or tech conferences, startup meetups, hackathons). false where people go by
+  name or handle and work does not matter (fan conventions, comic cons, parties, hobby meetups).
 - Use null when a fact is not on the page.`;
 
 export async function analyzeEventWithNebius(pageText, url) {
@@ -118,21 +122,23 @@ export async function analyzeEventWithNebius(pageText, url) {
   );
 }
 
-const PROFILE_PROMPT = (asked) => `You sort one chat message into name tag fields.
-We asked for: name, what they are working on, ${asked.join(', ')}. They may add other links too.
+const PROFILE_PROMPT = (asked, askRole) => `You sort one chat message into name tag fields.
+We asked for: name, ${askRole ? 'role and company, ' : ''}what they are working on, ${asked.join(', ')}. They may add other links too.
 Reply with JSON only, no prose:
-{"name": string | null, "current": string | null,
+{"name": string | null, "role": string | null, "current": string | null,
  "links": {${LINK_FIELDS.map((f) => `"${f}": string | null`).join(', ')}},
  "excluded": string[]}
 Rules:
 - Copy the person's own words. Never invent or embellish.
-- "current" is what they are working on, max 100 characters.
+- "role" is their job title and/or company or school, e.g. "Product Designer · Acme".
+  Join title and organization with " · ". Max 40 characters. null if they did not say.
+- "current" is what they are working on, max 100 characters. Never repeat the role there.
 - For links, copy the URL or handle exactly as written, or null if absent.
 - A bare @handle with no network named goes to the first of these that is still empty: ${asked.join(', ')}.
 - If they say they don't want a network shown or don't have it ("no X", "skip Instagram",
   "I'm not on LinkedIn"), set that link to null and add its key to "excluded".
   Keys: ${LINK_FIELDS.join(', ')}.`;
 
-export async function parseProfileWithNebius(message, asked) {
-  return chatJson('profile', PROFILE_PROMPT(asked), message.slice(0, 1000), 300);
+export async function parseProfileWithNebius(message, asked, askRole = false) {
+  return chatJson('profile', PROFILE_PROMPT(asked, askRole), message.slice(0, 1000), 300);
 }

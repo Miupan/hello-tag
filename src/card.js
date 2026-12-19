@@ -140,6 +140,7 @@ export async function renderCardPage(card, publicUrl) {
   a { color: inherit; text-decoration: none; }
   .lb { display: block; font-size: 11px; letter-spacing: .08em; opacity: .65; }
   .vl { display: block; font-size: 15px; margin-top: 2px; }
+  .lb.role { font-size: 14px; letter-spacing: .01em; opacity: .8; overflow-wrap: anywhere; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .brand { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
   .ev { text-align: right; min-width: 0; }
@@ -226,13 +227,14 @@ export async function renderCardPage(card, publicUrl) {
         <div class="brand">${icon('tag')}Hello Tag</div>
         <div class="ev"><span class="lb">EVENT</span><span class="vl">${esc(ev.eventName)}</span></div>
       </div>
-      <div class="x" style="--d:.08s;margin-top:28px"><span class="lb">HELLO, I'M</span><h1 class="name">${esc(p.name)}</h1></div>
+      <div class="x" style="--d:.08s;margin-top:28px">${
+        ev.showRole && p.role
+          ? `<span class="lb role">${esc(p.role)}</span>`
+          : `<span class="lb">HELLO, I'M</span>`
+      }<h1 class="name">${esc(p.name)}</h1></div>
       ${
-        p.current || ev.date
-          ? `<div class="fields x" style="--d:.18s">
-        ${p.current ? `<div><span class="lb">WORKING ON</span><span class="vl">${esc(p.current)}</span></div>` : '<div></div>'}
-        ${ev.date ? `<div><span class="lb">DATE</span><span class="vl">${esc(ev.date)}</span></div>` : ''}
-      </div>`
+        p.current
+          ? `<div class="fields x" style="--d:.18s"><div><span class="lb">WORKING ON</span><span class="vl">${esc(p.current)}</span></div></div>`
           : ''
       }
       ${main ? '<div class="hr x" style="--d:.26s"></div>' : ''}
@@ -285,8 +287,9 @@ export function renderVCard(card) {
     `FN:${v(p.name)}`,
     `N:;${v(p.name)};;;`,
   ];
-  if (p.current) lines.push(`TITLE:${v(p.current)}`);
-  lines.push(`NOTE:${v(`Met at ${card.event.eventName} (via Hello Tag)`)}`);
+  if (p.role) lines.push(`TITLE:${v(p.role)}`);
+  const note = [p.current && `Working on ${p.current}.`, `Met at ${card.event.eventName} (via Hello Tag).`];
+  lines.push(`NOTE:${v(note.filter(Boolean).join(' '))}`);
   for (const l of p.links) lines.push(`URL;TYPE=${LABEL[l.type]}:${l.url}`);
   lines.push('END:VCARD');
   return `${lines.join('\r\n')}\r\n`;

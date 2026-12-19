@@ -7,6 +7,7 @@ export const DEFAULT_FIELDS = ['linkedin', 'x'];
 // How the bot asks for each field.
 export const ASK_LABELS = {
   name: 'your name',
+  role: 'your role and company',
   current: "what you're working on",
   linkedin: 'your LinkedIn',
   x: 'your X handle',

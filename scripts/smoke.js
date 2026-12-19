@@ -93,6 +93,7 @@ try {
   const ask = r1.replies?.[0] ?? '';
   check('Event name read from link', ask.includes('AI Startup Mixer'));
   check('Asks for name and what they work on', ask.includes('your name') && ask.includes("what you're working on"));
+  check('Work event also asks for role and company', ask.includes('your role and company'));
 
   const r2 = await brain('linkedin.com/in/aki-demo');
   check('Missing name is asked again', /What name should go on your tag/.test(r2.replies?.[0] ?? ''));
@@ -121,6 +122,20 @@ try {
   check('Back lists all links', ['@aki_builds', 'akidemo', 'aki.dev', 'in/aki-demo'].every((s) => html.includes(s)));
   check('Instagram not on the page', !html.includes('instagram.com'));
   check('Background uses the event hue', html.includes(pal.bg), pal.bg);
+  check('No date on the front', !html.includes('>DATE<'));
+
+  // Role above the name only for events where work matters.
+  const { renderCardPage } = await import('../src/card.js');
+  const roleCard = (showRole) => renderCardPage({
+    id: 'role-test',
+    profile: { name: 'Mei Test', role: 'Product Designer · Acme', current: null, links: [], main: null, excluded: [] },
+    event: { eventName: 'Test Event', theme: showRole ? 'business' : 'fun', brand: null, showRole },
+    telemetry: [],
+  }, 'http://localhost');
+  const work = await roleCard(true);
+  const fan = await roleCard(false);
+  check('Work event shows role above the name', work.includes('Product Designer · Acme') && !work.includes("HELLO, I'M"));
+  check("Fan event shows HELLO, I'M instead", fan.includes("HELLO, I'M") && !fan.includes('Product Designer'));
 
   const vcf = await fetch(`${cardUrl}/contact.vcf`);
   const vtext = await vcf.text();
