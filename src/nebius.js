@@ -1,0 +1,102 @@
+// Nebius Token Factory client (OpenAI-compatible chat completions).
+// Two jobs: (1) read the event and choose which links to ask for,
+// (2) sort the user's free-form answer into card fields.
+// Telemetry comes only from the live response: never hardcode it.
+
+import { LINK_FIELDS } from './fields.js';
+
+const BASE_URL = () =>
+  process.env.NEBIUS_BASE_URL || 'https://api.tokenfactory.nebius.com/v1';
+
+export function nebiusReady() {
+  return Boolean(process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID);
+}
+
+async function chatJson(step, system, user, maxTokens) {
+  const model = process.env.NEBIUS_MODEL_ID;
+  const started = performance.now();
+
+  const res = await fetch(`${BASE_URL()}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${process.env.NEBIUS_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0,
+      max_tokens: maxTokens,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+  const latencyMs = Math.round(performance.now() - started);
+  if (!res.ok) throw new Error(`Nebius HTTP ${res.status}`);
+
+  const data = await res.json();
+  const content = data.choices?.[0]?.message?.content ?? '';
+  const jsonText = content.match(/\{[\s\S]*\}/)?.[0];
+  if (!jsonText) throw new Error('Nebius reply had no JSON');
+
+  const outTokens = data.usage?.completion_tokens ?? 0;
+  return {
+    json: JSON.parse(jsonText),
+    telemetry: {
+      step,
+      provider: 'Nebius Token Factory',
+      model: data.model || model,
+      latencyMs,
+      tokensPerSec: outTokens ? Math.round(outTokens / (latencyMs / 1000)) : null,
+    },
+  };
+}
+
+const EVENT_PROMPT = `You read an event web page and decide what a networking name tag for it should show.
+Reply with JSON only, no prose:
+{
+  "eventName": string,
+  "date": string | null,
+  "place": string | null,
+  "vibe": string,
+  "theme": "business" | "tech" | "creative" | "fun",
+  "fields": string[]
+}
+Rules:
+- "vibe": a short English noun phrase, e.g. "a casual, business-leaning meetup".
+- "fields": 1 or 2 items, only from: ${LINK_FIELDS.join(', ')}.
+  linkedin: business, hiring, careers. x: tech, community, fandom, conventions.
+  instagram: art, fashion, creative scenes. github: hackathons, developer events.
+  website: design, freelance, portfolios.
+- Use null when a fact is not on the page.`;
+
+export async function analyzeEventWithNebius(pageText, url) {
+  return chatJson(
+    'event',
+    EVENT_PROMPT,
+    `URL: ${url}\n\n${pageText.slice(0, 6000)}`,
+    250,
+  );
+}
+
+const PROFILE_PROMPT = (asked) => `You sort one chat message into name tag fields.
+We asked for: name, what they are working on, ${asked.join(', ')}. They may add other links too.
+Reply with JSON only, no prose:
+{"name": string | null, "current": string | null,
+ "links": {${LINK_FIELDS.map((f) => `"${f}": string | null`).join(', ')}},
+ "excluded": string[]}
+Rules:
+- Copy the person's own words. Never invent or embellish.
+- "current" is what they are working on, max 100 characters.
+- For links, copy the URL or handle exactly as written, or null if absent.
+- A bare @handle with no network named goes to the first of these that is still empty: ${asked.join(', ')}.
+- If they say they don't want a network shown or don't have it ("no X", "skip Instagram",
+  "I'm not on LinkedIn"), set that link to null and add its key to "excluded".
+  Keys: ${LINK_FIELDS.join(', ')}.`;
+
+export async function parseProfileWithNebius(message, asked) {
+  return chatJson('profile', PROFILE_PROMPT(asked), message.slice(0, 1000), 300);
+}

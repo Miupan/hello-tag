@@ -1,0 +1,242 @@
+// Wallet-style card page and vCard for a Hello Tag.
+
+import QRCode from 'qrcode';
+import { palette } from './color.js';
+import { icon } from './icons.js';
+
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+
+const LABEL = {
+  linkedin: 'LinkedIn',
+  x: 'X',
+  instagram: 'Instagram',
+  github: 'GitHub',
+  website: 'Website',
+};
+
+const ICON = {
+  linkedin: 'brand-linkedin',
+  x: 'brand-x',
+  instagram: 'brand-instagram',
+  github: 'brand-github',
+  website: 'world',
+};
+
+const VERB = {
+  linkedin: 'Connect on LinkedIn',
+  x: 'Follow on X',
+  instagram: 'Follow on Instagram',
+  github: 'Follow on GitHub',
+  website: 'Visit website',
+};
+
+export function displayHandle(type, url) {
+  try {
+    const u = new URL(url);
+    const parts = u.pathname.split('/').filter(Boolean);
+    if (type === 'linkedin') return parts.join('/');
+    if (type === 'x' || type === 'instagram') return `@${parts[0]}`;
+    if (type === 'github') return parts[0];
+    return `${u.hostname.replace(/^www\./, '')}${u.pathname.replace(/\/$/, '')}`;
+  } catch {
+    return url;
+  }
+}
+
+function telemetryLine(telemetry) {
+  if (!telemetry?.length) return 'Nebius not connected · rule-based fallback, no AI used';
+  return telemetry
+    .map((t) => {
+      const tps = t.tokensPerSec ? ` · ${t.tokensPerSec} tok/s` : '';
+      return `${esc(t.provider)} · ${esc(t.model)} · ${esc(t.step)} ${t.latencyMs} ms${tps}`;
+    })
+    .join('<br>');
+}
+
+const blobs = (pal) =>
+  pal.blobs
+    .map(
+      (c, i) =>
+        `<div class="bl b${i + 1}" style="background:${c};animation-duration:${pal.durations[i]}s"></div>`,
+    )
+    .join('');
+
+export async function renderCardPage(card, publicUrl) {
+  const ev = card.event;
+  const p = card.profile;
+  const pal = palette(ev.theme, ev.brand);
+  const cardUrl = `${publicUrl}/p/${card.id}`;
+  const title = `${p.name} at ${ev.eventName}`;
+  const qrSvg = await QRCode.toString(cardUrl, {
+    type: 'svg',
+    margin: 0,
+    color: { dark: '#111111', light: '#ffffff' },
+  });
+  const main = p.links[0];
+  const rest = p.links.slice(1);
+
+  const mainRow = main
+    ? `<a class="main x" style="--d:.32s" href="${esc(main.url)}" target="_blank" rel="noopener noreferrer">
+        <span><span class="lb">${esc(LABEL[main.type].toUpperCase())}</span>
+        <span class="vl">${esc(VERB[main.type])}</span></span><span class="arr" aria-hidden="true">↗</span></a>`
+    : '';
+
+  const restIcons = rest.length
+    ? `<div class="icons x" style="--d:.4s">${rest
+        .map(
+          (l) =>
+            `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(LABEL[l.type])}">${icon(ICON[l.type])}</a>`,
+        )
+        .join('')}</div>`
+    : '';
+
+  const backRows = p.links
+    .map(
+      (l) =>
+        `<a class="row" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${icon(ICON[l.type])}${esc(LABEL[l.type])}<span class="hd">${esc(displayHandle(l.type, l.url))}</span></a>`,
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>${esc(title)} | Hello Tag</title>
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(p.current ?? ev.eventName)}">
+<meta property="og:url" content="${esc(cardUrl)}">
+<meta property="og:image" content="${esc(`${cardUrl}/qr.png`)}">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; color: #fff; }
+  body { min-height: 100svh; display: grid; place-items: center;
+         padding: max(16px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+  .flip { width: min(400px, 100%); height: min(700px, calc(100svh - 32px)); perspective: 1400px; }
+  .inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
+           transition: transform .7s cubic-bezier(.3,.7,.2,1); }
+  .flip.back .inner { transform: rotateY(180deg); }
+  .face { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; isolation: isolate;
+          backface-visibility: hidden; -webkit-backface-visibility: hidden; background: ${pal.bg};
+          padding: 20px 20px 18px; display: flex; flex-direction: column; }
+  .face.b { transform: rotateY(180deg); }
+  .bl { position: absolute; aspect-ratio: 1; border-radius: 50%; filter: blur(38px); z-index: -1;
+        will-change: transform; animation: ease-in-out infinite alternate; }
+  .b1 { top: 2%; left: -8%; width: 45%; animation-name: m1; }
+  .b2 { bottom: 4%; right: -6%; width: 50%; animation-name: m2; }
+  .b3 { top: 42%; left: 30%; width: 34%; animation-name: m3; }
+  .b4 { top: 18%; right: -4%; width: 38%; animation-name: m4; }
+  @keyframes m1 { to { transform: translate(70%, 55%) scale(1.15); } }
+  @keyframes m2 { to { transform: translate(-65%, -70%) scale(1.1); } }
+  @keyframes m3 { to { transform: translate(-55%, 45%) scale(.85); } }
+  @keyframes m4 { to { transform: translate(-80%, 60%) scale(1.2); } }
+  .x { opacity: 0; animation: up .5s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: var(--d, 0s); }
+  @keyframes up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  a { color: inherit; text-decoration: none; }
+  .lb { display: block; font-size: 11px; letter-spacing: .08em; opacity: .65; }
+  .vl { display: block; font-size: 15px; margin-top: 2px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .brand { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .ev { text-align: right; min-width: 0; }
+  .ev .vl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55vw; }
+  .name { font-size: clamp(34px, 11vw, 46px); font-weight: 600; line-height: 1.02; margin-top: 3px;
+          letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .fields { display: flex; gap: 20px; margin-top: 18px; }
+  .fields > div:first-child { flex: 1; min-width: 0; }
+  .hr { border-top: .5px solid rgba(255,255,255,.3); margin: 18px 0 14px; }
+  .main { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .main .vl { font-weight: 600; }
+  .arr { font-size: 20px; }
+  .icons { display: flex; gap: 4px; margin-top: 8px; margin-left: -10px; }
+  .icons a { width: 44px; height: 44px; display: grid; place-items: center; font-size: 22px; opacity: .85; }
+  .qrbox { margin: auto auto 0; background: #fff; padding: 10px; width: 148px; }
+  .qrbox svg { display: block; width: 100%; height: auto; }
+  .scan { text-align: center; font-size: 12px; opacity: .7; margin-top: 8px; }
+  .info { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; border: 0;
+          background: none; color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .info span { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.8);
+               font: 600 13px/19px Georgia, serif; text-align: center; font-style: italic; }
+  .done { align-self: flex-end; border: 0; background: none; color: #fff; font-family: inherit;
+          font-size: 15px; font-weight: 600;
+          min-height: 44px; padding: 0 4px; cursor: pointer; }
+  .row { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 15px;
+         border-bottom: .5px solid rgba(255,255,255,.22); }
+  .ic { flex: none; }
+  .row .ic { font-size: 20px; }
+  .brand .ic, .add .ic { font-size: 18px; }
+  .row .hd { margin-left: auto; opacity: .7; font-size: 13px; }
+  .add { margin-top: 22px; background: #fff; color: #111; font-weight: 600; font-size: 15px;
+         min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .foot { margin-top: auto; font: 11px/1.6 ui-monospace, SFMono-Regular, monospace; opacity: .6; }
+  @media (prefers-reduced-motion: reduce) {
+    .bl { animation: none; }
+    .x { animation-duration: .01s; animation-delay: 0s; }
+    .inner { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main class="flip" id="flip">
+  <div class="inner">
+    <section class="face f" aria-label="Name tag">
+      ${blobs(pal)}
+      <div class="top x">
+        <div class="brand">${icon('tag')}Hello Tag</div>
+        <div class="ev"><span class="lb">EVENT</span><span class="vl">${esc(ev.eventName)}</span></div>
+      </div>
+      <div class="x" style="--d:.08s;margin-top:28px"><span class="lb">HELLO, I'M</span><h1 class="name">${esc(p.name)}</h1></div>
+      ${
+        p.current || ev.date
+          ? `<div class="fields x" style="--d:.18s">
+        ${p.current ? `<div><span class="lb">WORKING ON</span><span class="vl">${esc(p.current)}</span></div>` : '<div></div>'}
+        ${ev.date ? `<div><span class="lb">DATE</span><span class="vl">${esc(ev.date)}</span></div>` : ''}
+      </div>`
+          : ''
+      }
+      ${main ? '<div class="hr x" style="--d:.26s"></div>' : ''}
+      ${mainRow}
+      ${restIcons}
+      <div class="qrbox x" style="--d:.48s" role="img" aria-label="QR code for this card">${qrSvg}</div>
+      <div class="scan x" style="--d:.5s">Scan to connect</div>
+      <button class="info" type="button" aria-label="Show all links and details" onclick="flipCard(true)"><span>i</span></button>
+    </section>
+    <section class="face b" aria-label="All links">
+      ${blobs(pal)}
+      <button class="done" type="button" onclick="flipCard(false)">Done</button>
+      <span class="lb" style="margin-top:6px">ALL LINKS</span>
+      <div style="margin-top:6px">${backRows || '<p style="opacity:.7">No links shared.</p>'}</div>
+      <a class="add" href="${esc(`${cardUrl}/contact.vcf`)}">${icon('address-book')}Add to contacts</a>
+      <div class="foot">Made with one text<br>${telemetryLine(card.telemetry)}</div>
+    </section>
+  </div>
+</main>
+<script>
+  function flipCard(back) {
+    document.getElementById('flip').classList.toggle('back', back);
+  }
+</script>
+</body>
+</html>`;
+}
+
+// vCard 3.0 so "Add to contacts" works on iPhone without an app.
+export function renderVCard(card) {
+  const v = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (c) => `\\${c}`);
+  const p = card.profile;
+  const lines = [
+    'BEGIN:VCARD',
+    'VERSION:3.0',
+    `FN:${v(p.name)}`,
+    `N:;${v(p.name)};;;`,
+  ];
+  if (p.current) lines.push(`TITLE:${v(p.current)}`);
+  lines.push(`NOTE:${v(`Met at ${card.event.eventName} (via Hello Tag)`)}`);
+  for (const l of p.links) lines.push(`URL;TYPE=${LABEL[l.type]}:${l.url}`);
+  lines.push('END:VCARD');
+  return `${lines.join('\r\n')}\r\n`;
+}

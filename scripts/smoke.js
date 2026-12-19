@@ -1,0 +1,157 @@
+// Smoke test with fictional data only.
+// 1. Serves a fake event page locally (with an orange theme-color).
+// 2. Talks to the brain: START -> link -> one-message answer.
+// 3. Checks the Wallet-style card page, QR and contact file, and saves them to ./out.
+
+import http from 'node:http';
+import { mkdir, writeFile } from 'node:fs/promises';
+
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+// The fake event page lives on 127.0.0.1, which the server normally refuses.
+process.env.ALLOW_PRIVATE_URLS = '1';
+// Throwaway database for this run.
+process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'hello-tag-'));
+import { createApp } from '../src/server.js';
+import { nebiusReady } from '../src/nebius.js';
+import { normalizeLink } from '../src/fields.js';
+import { parseCssColor, usableBrandColor, palette } from '../src/color.js';
+
+const FAKE_EVENT = `<!DOCTYPE html><html><head>
+<title>AI Startup Mixer | Fictional Events</title>
+<meta content="#F26B3A" name="theme-color">
+<meta property="og:title" content="AI Startup Mixer">
+<meta property="og:description" content="A casual evening for founders, operators and investors in AI.">
+</head><body>
+<h1>AI Startup Mixer</h1>
+<p>Saturday 19 December 2026, 18:30 at Example Hall, London</p>
+<p>Meet founders, operators and investors building with AI. Drinks, short demos, lots of chatting.</p>
+</body></html>`;
+
+const listen = (server) =>
+  new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)));
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+};
+
+// Pure code checks.
+check('LinkedIn URL normalised',
+  normalizeLink('linkedin', 'linkedin.com/in/aki-demo') === 'https://www.linkedin.com/in/aki-demo');
+check('X handle normalised', normalizeLink('x', '@aki_builds') === 'https://x.com/aki_builds');
+check('Wrong host rejected', normalizeLink('linkedin', 'https://evil.example/in/aki') === null);
+check('javascript: link rejected', normalizeLink('website', 'javascript:alert(1)') === null);
+check('Grey theme-color ignored', !usableBrandColor(parseCssColor('#888888')));
+check('Orange theme-color kept', usableBrandColor(parseCssColor('#F26B3A')));
+const pal = palette('business', parseCssColor('#F26B3A'));
+check('Palette stays near the event hue', pal.blobs.every((c) => {
+  const h = +c.match(/hsl\((\d+)/)[1];
+  return Math.min(Math.abs(h - 15), 360 - Math.abs(h - 15)) <= 12;
+}), pal.blobs.join(' '));
+
+const fixture = http.createServer((_, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+  res.end(FAKE_EVENT);
+});
+const fixturePort = await listen(fixture);
+
+let appPort;
+const app = createApp({ publicUrl: () => `http://127.0.0.1:${appPort}` });
+appPort = await listen(app);
+const base = `http://127.0.0.1:${appPort}`;
+
+const brain = async (text) => {
+  const t0 = performance.now();
+  const r = await fetch(`${base}/api/brain`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: 'smoke-tester', text }),
+  });
+  const out = await r.json();
+  out.ms = Math.round(performance.now() - t0);
+  console.log(`  you: ${text.replace(/\n/g, ' / ')}`);
+  console.log(`  bot: ${out.replies?.join(' / ')}  [${out.ms} ms]`);
+  for (const t of out.telemetry ?? []) console.log(`  nebius: ${JSON.stringify(t)}`);
+  return out;
+};
+
+try {
+  console.log(`\nNebius configured: ${nebiusReady() ? 'yes' : 'no (rule-based fallback)'}\n`);
+
+  const health = await fetch(`${base}/api/health`);
+  check('GET /api/health is 200', health.status === 200);
+
+  const r0 = await brain('START');
+  check('START asks for the event link', /link/i.test(r0.replies?.[0] ?? ''));
+
+  const r1 = await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`);
+  const ask = r1.replies?.[0] ?? '';
+  check('Event name read from link', ask.includes('AI Startup Mixer'));
+  check('Asks for name and what they work on', ask.includes('your name') && ask.includes("what you're working on"));
+
+  const r2 = await brain('linkedin.com/in/aki-demo');
+  check('Missing name is asked again', /couldn't find your name/.test(r2.replies?.[0] ?? ''));
+
+  const r3 = await brain(
+    'Aki Demo\nBuilding tiny iMessage tools\n' +
+      'linkedin.com/in/aki-demo @aki_builds github.com/akidemo aki.dev instagram.com/aki.d\n' +
+      'no Instagram please',
+  );
+  const card = r3.card;
+  const cardUrl = r3.replies?.[1];
+  check('Card URL returned', Boolean(cardUrl?.startsWith(`${base}/p/`)), cardUrl);
+  const types = card?.profile.links.map((l) => l.type) ?? [];
+  check('Main link is the asked one (LinkedIn)', types[0] === 'linkedin', types.join(', '));
+  check('Other links kept as secondary', ['x', 'github', 'website'].every((t) => types.includes(t)));
+  check('"no Instagram" is excluded', !types.includes('instagram'));
+  check('At most 5 links', types.length <= 5);
+  check('Event colour picked up', card?.event.brand != null, JSON.stringify(card?.event.brand));
+
+  const page = await fetch(cardUrl);
+  const html = await page.text();
+  check('Card page is 200', page.status === 200);
+  check('Front shows name, work and event',
+    html.includes('Aki Demo') && html.includes('Building tiny iMessage tools') && html.includes('AI Startup Mixer'));
+  check('Front has main link and QR', html.includes('Connect on LinkedIn') && html.includes('<svg'));
+  check('Back lists all links', ['@aki_builds', 'akidemo', 'aki.dev', 'in/aki-demo'].every((s) => html.includes(s)));
+  check('Instagram not on the page', !html.includes('instagram.com'));
+  check('Background uses the event hue', html.includes(pal.bg), pal.bg);
+
+  const vcf = await fetch(`${cardUrl}/contact.vcf`);
+  const vtext = await vcf.text();
+  check('Contact file works', vcf.status === 200 && vtext.startsWith('BEGIN:VCARD') && vtext.includes('FN:Aki Demo'));
+
+  // A brand-new process (like a restarted server) can still read the card.
+  const fromDisk = execFileSync(process.execPath, [
+    '--no-warnings',
+    '--input-type=module',
+    '-e',
+    `import { getCard } from ${JSON.stringify(new URL('../src/store.js', import.meta.url).href)};
+     process.stdout.write(getCard(${JSON.stringify(card.id)})?.profile.name ?? 'missing');`,
+  ], { env: process.env }).toString();
+  check('Card survives a restart', fromDisk === 'Aki Demo', fromDisk);
+
+  const qr = await fetch(r3.media?.[0]);
+  const png = Buffer.from(await qr.arrayBuffer());
+  check('QR image is a PNG',
+    qr.status === 200 && png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+    `${png.length} bytes`);
+
+  await mkdir('out', { recursive: true });
+  await writeFile('out/card.html', html);
+  await writeFile('out/qr.png', png);
+  await writeFile('out/contact.vcf', vtext);
+  console.log('\nSaved out/card.html, out/qr.png and out/contact.vcf');
+} finally {
+  app.close();
+  fixture.close();
+}
+
+const failed = results.filter((r) => !r.ok).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

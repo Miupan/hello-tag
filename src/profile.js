@@ -1,0 +1,105 @@
+// Turn the user's one free-form answer into card fields.
+// Nebius sorts the text; code validates every link afterwards.
+// Up to 5 links. The main link is the first of the event's asked fields that
+// the person actually gave; otherwise the first link they gave.
+
+import { nebiusReady, parseProfileWithNebius } from './nebius.js';
+import { LINK_FIELDS, normalizeLink } from './fields.js';
+
+const KNOWN_HOSTS = {
+  'linkedin.com': 'linkedin',
+  'x.com': 'x',
+  'twitter.com': 'x',
+  'instagram.com': 'instagram',
+  'github.com': 'github',
+};
+
+const NAME_ALIASES = {
+  linkedin: 'linkedin',
+  x: 'x',
+  twitter: 'x',
+  instagram: 'instagram',
+  insta: 'instagram',
+  ig: 'instagram',
+  github: 'github',
+  website: 'website',
+  site: 'website',
+};
+
+// Rule-based fallback, only used without Nebius.
+function fallbackParse(message, asked) {
+  let rest = String(message);
+  const links = {};
+  const excluded = [];
+
+  // "no X", "skip Instagram", "don't include GitHub", "not on LinkedIn"
+  const exclRe =
+    /\b(?:no|skip|without|not on|don'?t (?:include|add|show))\s+(linkedin|x|twitter|instagram|insta|ig|github|website|site)\b[^\n,.;]*/gi;
+  for (const m of rest.matchAll(exclRe)) excluded.push(NAME_ALIASES[m[1].toLowerCase()]);
+  rest = rest.replace(exclRe, ' ');
+
+  // URLs and bare domains.
+  const urlRe = /(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s,;]*)?/gi;
+  for (const m of rest.matchAll(urlRe)) {
+    const raw = m[0];
+    let host;
+    try {
+      host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./, '');
+    } catch {
+      continue;
+    }
+    const type = KNOWN_HOSTS[host] ?? 'website';
+    if (!links[type]) links[type] = raw;
+    rest = rest.replace(raw, ' ');
+  }
+
+  // Bare @handles go to the asked handle fields first, then X.
+  const handleFields = [...asked, 'x'].filter((f) => ['x', 'instagram', 'github'].includes(f));
+  for (const m of rest.matchAll(/(^|\s)@([A-Za-z0-9_.]{1,40})\b/g)) {
+    const field = handleFields.find((f) => !links[f] && !excluded.includes(f));
+    if (field) links[field] = m[2];
+    rest = rest.replace(`@${m[2]}`, ' ');
+  }
+
+  const lines = rest
+    .split(/\n|;/)
+    .map((l) => l.replace(/\s+/g, ' ').replace(/^[\s,.-]+|[\s,.-]+$/g, ''))
+    .filter(Boolean);
+  return { name: lines[0] ?? null, current: lines.slice(1).join(', ') || null, links, excluded };
+}
+
+export async function parseProfile(message, asked) {
+  let raw;
+  let telemetry = null;
+
+  if (nebiusReady()) {
+    const out = await parseProfileWithNebius(message, asked);
+    raw = out.json;
+    telemetry = out.telemetry;
+  } else {
+    raw = fallbackParse(message, asked);
+  }
+
+  const excluded = new Set((raw.excluded ?? []).filter((f) => LINK_FIELDS.includes(f)));
+  const links = {};
+  for (const f of LINK_FIELDS) {
+    if (excluded.has(f)) continue;
+    const url = normalizeLink(f, raw.links?.[f]);
+    if (url) links[f] = url;
+  }
+
+  const given = Object.keys(links);
+  const main = asked.find((f) => links[f]) ?? given[0] ?? null;
+  const order = main ? [main, ...given.filter((f) => f !== main)] : given;
+
+  return {
+    profile: {
+      name: String(raw.name || '').trim().slice(0, 60) || null,
+      current: String(raw.current || '').trim().slice(0, 140) || null,
+      links: order.slice(0, 5).map((type) => ({ type, url: links[type] })),
+      main,
+      excluded: [...excluded],
+    },
+    telemetry,
+  };
+}

@@ -1,0 +1,21 @@
+{
+  "name": "hello-tag",
+  "version": "0.1.0",
+  "description": "Text an event link, get a name tag card and QR back in iMessage.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "smoke": "node --env-file-if-exists=.env scripts/smoke.js",
+    "smoke:linq": "node scripts/smoke-linq.js",
+    "linq:subscribe": "node --env-file=.env scripts/linq-subscribe.js",
+    "test": "npm run smoke && npm run smoke:linq"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@tabler/icons": "^3.60.0",
+    "qrcode": "^1.5.4"
+  }
+}
