@@ -36,8 +36,16 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       const url = new URL(req.url, 'http://localhost');
       const path = url.pathname;
 
+      // Also says whether the setup is complete (no secret values, only yes/no).
       if (req.method === 'GET' && path === '/api/health') {
-        return json(res, 200, { ok: true });
+        return json(res, 200, {
+          ok: true,
+          publicUrl: publicUrl(),
+          persistentStorage: Boolean(process.env.DATA_DIR),
+          hashSecretSet: Boolean(process.env.HASH_SECRET),
+          linqReady: Boolean(process.env.LINQ_API_KEY && process.env.LINQ_WEBHOOK_SECRET),
+          nebiusReady: Boolean(process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID),
+        });
       }
 
       // Linq inbound messages. Verify, answer fast, reply in the background.
@@ -100,7 +108,11 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const port = Number(process.env.PORT || 3000);
   const app = createApp({
-    publicUrl: () => process.env.PUBLIC_URL || `http://localhost:${port}`,
+    // PUBLIC_URL wins; on Railway fall back to the domain it provides.
+    publicUrl: () =>
+      (process.env.PUBLIC_URL ||
+        (process.env.RAILWAY_PUBLIC_DOMAIN && `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`) ||
+        `http://localhost:${port}`).replace(/\/$/, ''),
   });
   app.listen(port, () => console.log(`Hello Tag on http://localhost:${port}`));
   if (process.env.LINQ_API_KEY && !process.env.HASH_SECRET) {
