@@ -131,16 +131,39 @@ export async function describeEvent(url, description) {
   return buildEvent({ url, text, name, brand: null, described: true });
 }
 
+// Event name and vibe come from a page anyone can write, and they are sent
+// back in our chat reply. Keep them short, single-line and free of links,
+// so a hostile page cannot make the bot text a phishing link.
+const LINKISH =
+  /\b(?:https?:\/\/|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|io|co|app|dev|ai|ly|me|xyz|info|biz|link|site|online|top|gg|to|tk|ru|cn|click|shop|live|page|us|uk|jp)\b(?:\/\S*)?/gi;
+
+export function cleanEventText(value, max = 70) {
+  const v = String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(LINKISH, ' ')
+    .replace(/(^|\s)@\w+/g, ' ')
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[\s,.;:-]+|[\s,;:-]+$/g, '');
+  return v.length > max ? `${v.slice(0, max - 1).trimEnd()}…` : v;
+}
+
 async function buildEvent({ url, text, name, brand, described = false }) {
+  // The host of the link the attendee sent is a safe last resort for a name.
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  name = cleanEventText(name) || host;
   if (nebiusReady()) {
     try {
       const { json, telemetry } = await analyzeEventWithNebius(text, url);
       return {
         url,
-        eventName: String(json.eventName || '').trim() || name,
+        eventName: cleanEventText(json.eventName) || name,
         date: json.date || null,
         place: json.place || null,
-        vibe: String(json.vibe || '').trim() || null,
+        vibe: cleanEventText(json.vibe) || null,
         theme: THEMES.includes(json.theme) ? json.theme : 'business',
         fields: pickFields(json.fields),
         kind: EVENT_KINDS.includes(json.kind) ? json.kind : kindFromTheme(json.theme),

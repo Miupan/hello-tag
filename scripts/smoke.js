@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 
 // The fake event page lives on 127.0.0.1, which the server normally refuses.
 process.env.ALLOW_PRIVATE_URLS = '1';
+process.env.RATE_LIMIT_PER_MIN = '1000'; // the smoke test talks fast; limits are tested at the end
 // Throwaway database for this run.
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'hello-tag-'));
 import { createApp } from '../src/server.js';
@@ -56,6 +57,11 @@ check('Palette stays near the event hue', pal.blobs.every((c) => {
 
 const fixture = http.createServer((req, res) => {
   // Like an event site that refuses automated visits.
+  if (req.url.startsWith('/hostile')) {
+    // A page that tries to sneak a link and a phone number into our reply.
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    return res.end('<html><head><title>Prize Night\nClaim at evil-prize.com/win or call +1 555 123 4567</title></head><body>hi</body></html>');
+  }
   if (req.url.startsWith('/blocked')) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     return res.end('Forbidden');
@@ -174,6 +180,32 @@ try {
   check('Then asks for the profile as usual', (b2.replies?.[0] ?? '').includes('• Your name'));
   const b3 = await brain('Test Demo\nCurator\nlinkedin.com/in/testdemo', 'blocked-tester');
   check('Card is made for the described event', b3.card?.event.eventName === 'Test Art Fair', b3.card?.event.eventName);
+
+  // A hostile page cannot put links or phone numbers into the bot's reply.
+  await brain('START', 'hostile-tester');
+  const h1 = await brain(`http://127.0.0.1:${fixturePort}/hostile`, 'hostile-tester');
+  const h1text = h1.replies?.[0] ?? '';
+  check('No link from the page in the reply', !/evil-prize|https?:/.test(h1text), h1text.split('\n')[0]);
+  check('No phone number from the page in the reply', !/555/.test(h1text));
+
+  // Rate limits: one network address cannot flood the bot.
+  const { allow } = await import('../src/limits.js');
+  const t0 = 1_000_000;
+  check('Limiter allows up to the limit', allow('t', 2, 60_000, t0) && allow('t', 2, 60_000, t0 + 1));
+  check('Limiter blocks past the limit', !allow('t', 2, 60_000, t0 + 2));
+  check('Limiter frees up after the window', allow('t', 2, 60_000, t0 + 60_001));
+  process.env.RATE_LIMIT_PER_MIN = '2';
+  const flood = [];
+  for (let i = 0; i < 3; i++) {
+    flood.push(await fetch(`${base}/api/brain`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: `flood-${i}`, text: 'START' }),
+    }));
+  }
+  const last = flood.at(-1);
+  check('Web tester answers 429 when flooded', last.status === 429, last.status);
+  check('and says to slow down', /sending messages quickly/.test(((await last.json()).replies ?? [])[0] ?? ''));
+  process.env.RATE_LIMIT_PER_MIN = '1000';
 
   // A brand-new process (like a restarted server) can still read the card.
   const fromDisk = execFileSync(process.execPath, [

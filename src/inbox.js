@@ -4,6 +4,7 @@ import { handleMessage } from './brain.js';
 import { recordTurn } from './turns.js';
 import { hashPerson, reportUser } from './privacy.js';
 import { parseInbound, sendParts, startTyping } from './linq.js';
+import { allow, perMinute, SLOW_DOWN } from './limits.js';
 
 async function converse(channel, person, text, publicUrl) {
   const started = performance.now();
@@ -40,6 +41,13 @@ export function acceptLinqEvent(payload, publicUrl) {
   if (!firstTime(msg.eventId)) return { accepted: false, duplicate: true };
 
   const person = hashPerson(msg.from ?? msg.chatId);
+  if (!allow(`linq:${person}`, perMinute(), 60_000)) {
+    // Over the limit: tell them once a minute, otherwise stay quiet.
+    if (allow(`linq-notice:${person}`, 1, 60_000)) {
+      sendParts(msg.chatId, [{ type: 'text', value: SLOW_DOWN }]).catch(() => {});
+    }
+    return { accepted: false, limited: true };
+  }
   const done = (async () => {
     try {
       reportUser(person);

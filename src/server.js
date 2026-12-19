@@ -8,6 +8,7 @@ import { converseWeb, acceptLinqEvent } from './inbox.js';
 import { verifyWebhook } from './linq.js';
 import { recentTurns } from './turns.js';
 import { nebiusCheck } from './nebius.js';
+import { allow, perMinute, clientAddress, SLOW_DOWN } from './limits.js';
 
 function send(res, status, type, body, extra = {}) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
@@ -65,6 +66,10 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       if (req.method === 'POST' && path === '/api/brain') {
         const body = await readJson(req);
         const browserId = String(body.from || 'anon').slice(0, 64);
+        // Limit by network address and by browser, so neither can flood the bot.
+        const okAddr = allow(`addr:${clientAddress(req)}`, perMinute(), 60_000);
+        const okBrowser = okAddr && allow(`web:${browserId}`, perMinute(), 60_000);
+        if (!okAddr || !okBrowser) return json(res, 429, { replies: [SLOW_DOWN] });
         const out = await converseWeb(browserId, body.text, publicUrl());
         return json(res, 200, out);
       }
