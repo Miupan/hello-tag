@@ -100,7 +100,7 @@ Reply with JSON only, no prose:
   "vibe": string,
   "theme": "business" | "tech" | "creative" | "fun",
   "fields": string[],
-  "showRole": boolean
+  "kind": "work" | "creative" | "social"
 }
 Rules:
 - "vibe": a short English noun phrase, e.g. "a casual, business-leaning meetup".
@@ -108,9 +108,12 @@ Rules:
   linkedin: business, hiring, careers. x: tech, community, fandom, conventions.
   instagram: art, fashion, creative scenes. github: hackathons, developer events.
   website: design, freelance, portfolios.
-- "showRole": true when job titles and companies help people connect (business, careers,
-  professional or tech conferences, startup meetups, hackathons). false where people go by
-  name or handle and work does not matter (fan conventions, comic cons, parties, hobby meetups).
+- "kind": what people want to know about each other.
+  work: job title and company matter (business, careers, professional or tech conferences,
+  startup meetups, hackathons).
+  creative: what someone makes matters more than where they work (art fairs, design events,
+  photo walks, music or maker scenes).
+  social: people go by name or handle (fan conventions, comic cons, parties, hobby meetups).
 - Use null when a fact is not on the page.`;
 
 export async function analyzeEventWithNebius(pageText, url) {
@@ -122,16 +125,31 @@ export async function analyzeEventWithNebius(pageText, url) {
   );
 }
 
-const PROFILE_PROMPT = (asked, askRole) => `You sort one chat message into name tag fields.
-We asked for: name, ${askRole ? 'role and company, ' : ''}what they are working on, ${asked.join(', ')}. They may add other links too.
+const ROLE_ASKED = {
+  work: 'role and company (or university for students), ',
+  creative: 'what they do, ',
+  social: '',
+};
+
+const ROLE_RULE = {
+  work: `- "role" is their job title and company, joined with " · ", e.g. "Product Designer · Acme".
+  If they are a student, write "Student · <university name>", e.g. "Student · Kyoto University".
+  Max 40 characters. null if they did not say.`,
+  creative: `- "role" is what they do, as a short title, e.g. "Illustrator" or "Photographer". No company.
+  If they are a student, write "Student · <university name>".
+  Max 40 characters. null if they did not say.`,
+  social: `- "role" is always null.`,
+};
+
+const PROFILE_PROMPT = (asked, kind) => `You sort one chat message into name tag fields.
+We asked for: name, ${ROLE_ASKED[kind] ?? ''}what they are working on, ${asked.join(', ')}. They may add other links too.
 Reply with JSON only, no prose:
 {"name": string | null, "role": string | null, "current": string | null,
  "links": {${LINK_FIELDS.map((f) => `"${f}": string | null`).join(', ')}},
  "excluded": string[]}
 Rules:
 - Copy the person's own words. Never invent or embellish.
-- "role" is their job title and/or company or school, e.g. "Product Designer · Acme".
-  Join title and organization with " · ". Max 40 characters. null if they did not say.
+${ROLE_RULE[kind] ?? ROLE_RULE.social}
 - "current" is what they are working on, max 100 characters. Never repeat the role there.
 - For links, copy the URL or handle exactly as written, or null if absent.
 - A bare @handle with no network named goes to the first of these that is still empty: ${asked.join(', ')}.
@@ -139,6 +157,6 @@ Rules:
   "I'm not on LinkedIn"), set that link to null and add its key to "excluded".
   Keys: ${LINK_FIELDS.join(', ')}.`;
 
-export async function parseProfileWithNebius(message, asked, askRole = false) {
-  return chatJson('profile', PROFILE_PROMPT(asked, askRole), message.slice(0, 1000), 300);
+export async function parseProfileWithNebius(message, asked, kind = 'work') {
+  return chatJson('profile', PROFILE_PROMPT(asked, kind), message.slice(0, 1000), 300);
 }

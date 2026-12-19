@@ -97,13 +97,13 @@ export function mergeProfiles(older, newer) {
   };
 }
 
-export async function parseProfile(message, asked, askRole = false) {
+export async function parseProfile(message, asked, kind = 'work') {
   let raw;
   let telemetry = null;
 
   if (nebiusReady()) {
     try {
-      const out = await parseProfileWithNebius(message, asked, askRole);
+      const out = await parseProfileWithNebius(message, asked, kind);
       raw = out.json;
       telemetry = out.telemetry;
     } catch (err) {
@@ -128,7 +128,7 @@ export async function parseProfile(message, asked, askRole = false) {
   return {
     profile: {
       name: looksLikeName(raw.name) ? String(raw.name).trim() : null,
-      role: looksLikeRole(raw.role) ? String(raw.role).trim() : null,
+      role: kind !== 'social' && looksLikeRole(raw.role) ? String(raw.role).trim() : null,
       current: String(raw.current || '').trim().slice(0, 140) || null,
       links: order.slice(0, 5).map((type) => ({ type, url: links[type] })),
       main,

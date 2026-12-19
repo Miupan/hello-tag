@@ -228,7 +228,7 @@ export async function renderCardPage(card, publicUrl) {
         <div class="ev"><span class="lb">EVENT</span><span class="vl">${esc(ev.eventName)}</span></div>
       </div>
       <div class="x" style="--d:.08s;margin-top:28px">${
-        ev.showRole && p.role
+        ev.kind && ev.kind !== 'social' && p.role
           ? `<span class="lb role">${esc(p.role)}</span>`
           : `<span class="lb">HELLO, I'M</span>`
       }<h1 class="name">${esc(p.name)}</h1></div>

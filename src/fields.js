@@ -4,6 +4,18 @@
 export const LINK_FIELDS = ['linkedin', 'x', 'instagram', 'github', 'website'];
 export const DEFAULT_FIELDS = ['linkedin', 'x'];
 
+// What goes above the name on the card:
+//   work     -> "Role · Company" (students: "Student · University")
+//   creative -> what they do, e.g. "Illustrator"
+//   social   -> "HELLO, I'M"
+export const EVENT_KINDS = ['work', 'creative', 'social'];
+
+export function kindFromTheme(theme) {
+  if (theme === 'creative') return 'creative';
+  if (theme === 'fun') return 'social';
+  return 'work';
+}
+
 // How the bot asks for each field.
 export const ASK_LABELS = {
   name: 'your name',

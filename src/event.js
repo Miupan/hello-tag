@@ -5,7 +5,7 @@
 import net from 'node:net';
 import { lookup } from 'node:dns/promises';
 import { nebiusReady, analyzeEventWithNebius } from './nebius.js';
-import { pickFields } from './fields.js';
+import { pickFields, EVENT_KINDS, kindFromTheme } from './fields.js';
 import { parseCssColor, usableBrandColor } from './color.js';
 
 const THEMES = ['business', 'tech', 'creative', 'fun'];
@@ -131,8 +131,7 @@ export async function readEvent(url) {
         vibe: String(json.vibe || '').trim() || null,
         theme: THEMES.includes(json.theme) ? json.theme : 'business',
         fields: pickFields(json.fields),
-        // Show "role · company" above the name, or "HELLO, I'M" when work does not matter.
-        showRole: typeof json.showRole === 'boolean' ? json.showRole : json.theme !== 'fun',
+        kind: EVENT_KINDS.includes(json.kind) ? json.kind : kindFromTheme(json.theme),
         brand,
         source: 'nebius',
         telemetry,
@@ -151,7 +150,7 @@ export async function readEvent(url) {
     vibe: null,
     theme: 'business',
     fields: pickFields([]),
-    showRole: true,
+    kind: 'work',
     brand,
     source: 'fallback',
     telemetry: null,

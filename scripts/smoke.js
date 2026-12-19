@@ -92,8 +92,10 @@ try {
   const r1 = await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`);
   const ask = r1.replies?.[0] ?? '';
   check('Event name read from link', ask.includes('AI Startup Mixer'));
-  check('Asks for name and what they work on', ask.includes('your name') && ask.includes("what you're working on"));
-  check('Work event also asks for role and company', ask.includes('your role and company'));
+  check('Asks for name and what they work on', ask.includes('• Your name') && ask.includes("• What you're working on"));
+  check('Work event also asks for role and company', ask.includes("• Role and company (if you're a student, your university)"));
+  check('Asks for the AI-picked links', ask.includes('• LinkedIn and X'));
+  check('Ends with an example answer', /For example: Mei Tanaka, Product Designer at Acme, .*linkedin\.com\/in\/meitanaka, X @mei/.test(ask), ask.split('\n').at(-1));
 
   const r2 = await brain('linkedin.com/in/aki-demo');
   check('Missing name is asked again', /What name should go on your tag/.test(r2.replies?.[0] ?? ''));
@@ -126,16 +128,20 @@ try {
 
   // Role above the name only for events where work matters.
   const { renderCardPage } = await import('../src/card.js');
-  const roleCard = (showRole) => renderCardPage({
+  const roleCard = (kind, role) => renderCardPage({
     id: 'role-test',
-    profile: { name: 'Mei Test', role: 'Product Designer · Acme', current: null, links: [], main: null, excluded: [] },
-    event: { eventName: 'Test Event', theme: showRole ? 'business' : 'fun', brand: null, showRole },
+    profile: { name: 'Mei Test', role, current: null, links: [], main: null, excluded: [] },
+    event: { eventName: 'Test Event', theme: 'business', brand: null, kind },
     telemetry: [],
   }, 'http://localhost');
-  const work = await roleCard(true);
-  const fan = await roleCard(false);
-  check('Work event shows role above the name', work.includes('Product Designer · Acme') && !work.includes("HELLO, I'M"));
-  check("Fan event shows HELLO, I'M instead", fan.includes("HELLO, I'M") && !fan.includes('Product Designer'));
+  const work = await roleCard('work', 'Student · Kyoto University');
+  const creative = await roleCard('creative', 'Illustrator');
+  const fan = await roleCard('social', 'Product Designer · Acme');
+  const noRole = await roleCard('work', null);
+  check('Work event shows role above the name', work.includes('Student · Kyoto University') && !work.includes("HELLO, I'M"));
+  check('Creative event shows what they do', creative.includes('>Illustrator<'));
+  check("Social event shows HELLO, I'M instead", fan.includes("HELLO, I'M") && !fan.includes('Product Designer'));
+  check("No role falls back to HELLO, I'M", noRole.includes("HELLO, I'M"));
 
   const vcf = await fetch(`${cardUrl}/contact.vcf`);
   const vtext = await vcf.text();

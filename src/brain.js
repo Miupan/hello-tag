@@ -6,7 +6,7 @@
 
 import { findUrl, readEvent } from './event.js';
 import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
-import { ASK_LABELS } from './fields.js';
+import { BUTTON_LABELS } from './fields.js';
 import { createCard } from './store.js';
 
 const sessions = new Map(); // senderKey -> { step: 'answer' | 'name', event, telemetry, partial? }
@@ -18,9 +18,37 @@ function listJoin(items) {
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
+const ROLE_ASK = {
+  work: "Role and company (if you're a student, your university)",
+  creative: 'What you do (e.g. illustrator, photographer)',
+};
+
+// Example answers use a fictional person.
+const EXAMPLE = {
+  work: ['Mei Tanaka', 'Product Designer at Acme', 'building an AI onboarding tool'],
+  creative: ['Mei Tanaka', 'illustrator', 'a picture book about cats'],
+  social: ['Mei Tanaka', null, 'cosplaying a space pirate'],
+};
+
+const EXAMPLE_LINK = {
+  linkedin: 'linkedin.com/in/meitanaka',
+  x: 'X @mei',
+  instagram: 'Instagram @mei.tanaka',
+  github: 'github.com/meitanaka',
+  website: 'mei.dev',
+};
+
 function askFor(event) {
-  const items = ['name', ...(event.showRole ? ['role'] : []), 'current', ...event.fields].map((f) => ASK_LABELS[f]);
-  return `Please send ${listJoin(items)} in one message.`;
+  const kind = EXAMPLE[event.kind] ? event.kind : 'work';
+  const [name, role, current] = EXAMPLE[kind];
+  return [
+    'Send me in one message:',
+    '• Your name',
+    ...(ROLE_ASK[kind] ? [`• ${ROLE_ASK[kind]}`] : []),
+    "• What you're working on",
+    `• ${listJoin(event.fields.map((f) => BUTTON_LABELS[f]))}`,
+    `For example: ${[name, role, current, ...event.fields.map((f) => EXAMPLE_LINK[f])].filter(Boolean).join(', ')}`,
+  ].join('\n');
 }
 
 export async function handleMessage(senderKey, text, publicUrl) {
@@ -46,7 +74,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
     sessions.set(senderKey, { step: 'answer', event, telemetry: [] });
     const vibe = event.vibe ? ` Looks like ${event.vibe}.` : '';
     return {
-      replies: [`Got it: "${event.eventName}".${vibe} ${askFor(event)}`],
+      replies: [`Got it: "${event.eventName}".${vibe}\n${askFor(event)}`],
       telemetry: event.telemetry ? [event.telemetry] : [],
     };
   }
@@ -60,7 +88,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
       profile = { ...session.partial, name: msg.trim() };
     } else {
       try {
-        ({ profile, telemetry } = await parseProfile(msg, session.event.fields, session.event.showRole));
+        ({ profile, telemetry } = await parseProfile(msg, session.event.fields, session.event.kind));
       } catch (err) {
         console.error("Reading answer failed:", err.message);
         return { replies: ['Sorry, I had trouble reading that. Could you send it again?'] };
