@@ -16,23 +16,31 @@ async function chatJson(step, system, user, maxTokens) {
   const model = process.env.NEBIUS_MODEL_ID;
   const started = performance.now();
 
-  const res = await fetch(`${BASE_URL()}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${process.env.NEBIUS_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      max_tokens: maxTokens,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: user },
-      ],
-    }),
-    signal: AbortSignal.timeout(10_000),
-  });
+  const call = (extra) =>
+    fetch(`${BASE_URL()}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${process.env.NEBIUS_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        // Reasoning models (e.g. gpt-oss) spend tokens thinking before the JSON,
+        // so leave plenty of room and ask them to keep the thinking short.
+        max_tokens: Math.max(maxTokens, 1200),
+        ...extra,
+        messages: [
+          { role: 'system', content: `Reasoning: low\n\n${system}` },
+          { role: 'user', content: user },
+        ],
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+  let res = await call({ reasoning_effort: 'low' });
+  // Some models reject reasoning_effort: try once more without it.
+  if (res.status === 400) res = await call({});
 
   const latencyMs = Math.round(performance.now() - started);
   if (!res.ok) throw new Error(`Nebius HTTP ${res.status}`);
