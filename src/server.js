@@ -7,6 +7,7 @@ import { renderCompanion } from './companion.js';
 import { converseWeb, acceptLinqEvent } from './inbox.js';
 import { verifyWebhook } from './linq.js';
 import { recentTurns } from './turns.js';
+import { nebiusCheck } from './nebius.js';
 
 function send(res, status, type, body, extra = {}) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
@@ -45,6 +46,7 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
           hashSecretSet: Boolean(process.env.HASH_SECRET),
           linqReady: Boolean(process.env.LINQ_API_KEY && process.env.LINQ_WEBHOOK_SECRET),
           nebiusReady: Boolean(process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID),
+          ...(url.searchParams.get('deep') === '1' ? { nebius: await nebiusCheck() } : {}),
         });
       }
 

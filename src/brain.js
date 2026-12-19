@@ -39,7 +39,8 @@ export async function handleMessage(senderKey, text, publicUrl) {
     let event;
     try {
       event = await readEvent(url);
-    } catch {
+    } catch (err) {
+      console.error("Reading event failed:", err.message);
       return { replies: ["I couldn't open that link. Can you send the event page URL again?"] };
     }
     sessions.set(senderKey, { step: 'answer', event, telemetry: [] });
@@ -60,7 +61,8 @@ export async function handleMessage(senderKey, text, publicUrl) {
     } else {
       try {
         ({ profile, telemetry } = await parseProfile(msg, session.event.fields));
-      } catch {
+      } catch (err) {
+        console.error("Reading answer failed:", err.message);
         return { replies: ['Sorry, I had trouble reading that. Could you send it again?'] };
       }
       if (session.partial) profile = mergeProfiles(session.partial, profile);

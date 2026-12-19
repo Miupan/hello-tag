@@ -96,12 +96,16 @@ export async function parseProfile(message, asked) {
   let telemetry = null;
 
   if (nebiusReady()) {
-    const out = await parseProfileWithNebius(message, asked);
-    raw = out.json;
-    telemetry = out.telemetry;
-  } else {
-    raw = fallbackParse(message, asked);
+    try {
+      const out = await parseProfileWithNebius(message, asked);
+      raw = out.json;
+      telemetry = out.telemetry;
+    } catch (err) {
+      // Never stop the conversation because the model failed.
+      console.error('Nebius profile step failed, using fallback:', err.message);
+    }
   }
+  raw ??= fallbackParse(message, asked);
 
   const excluded = new Set((raw.excluded ?? []).filter((f) => LINK_FIELDS.includes(f)));
   const links = {};

@@ -120,20 +120,25 @@ export async function readEvent(url) {
   const brand = brandColor(meta);
 
   if (nebiusReady()) {
-    const text = `${title ?? ''}\n${meta['og:description'] ?? ''}\n${htmlToText(html)}`;
-    const { json, telemetry } = await analyzeEventWithNebius(text, url);
-    return {
-      url,
-      eventName: String(json.eventName || '').trim() || title || parsed.hostname,
-      date: json.date || null,
-      place: json.place || null,
-      vibe: String(json.vibe || '').trim() || null,
-      theme: THEMES.includes(json.theme) ? json.theme : 'business',
-      fields: pickFields(json.fields),
-      brand,
-      source: 'nebius',
-      telemetry,
-    };
+    try {
+      const text = `${title ?? ''}\n${meta['og:description'] ?? ''}\n${htmlToText(html)}`;
+      const { json, telemetry } = await analyzeEventWithNebius(text, url);
+      return {
+        url,
+        eventName: String(json.eventName || '').trim() || title || parsed.hostname,
+        date: json.date || null,
+        place: json.place || null,
+        vibe: String(json.vibe || '').trim() || null,
+        theme: THEMES.includes(json.theme) ? json.theme : 'business',
+        fields: pickFields(json.fields),
+        brand,
+        source: 'nebius',
+        telemetry,
+      };
+    } catch (err) {
+      // Never stop the conversation because the model failed.
+      console.error('Nebius event step failed, using fallback:', err.message);
+    }
   }
 
   return {

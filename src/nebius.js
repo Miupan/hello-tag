@@ -12,6 +12,31 @@ export function nebiusReady() {
   return Boolean(process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID);
 }
 
+// Setup check for /api/health?deep=1. Reports status codes only, never the key.
+export async function nebiusCheck() {
+  if (!nebiusReady()) return { configured: false };
+  const out = { configured: true, baseUrlIsDefault: !process.env.NEBIUS_BASE_URL };
+  try {
+    const res = await fetch(`${BASE_URL()}/models`, {
+      headers: { Authorization: `Bearer ${process.env.NEBIUS_API_KEY}` },
+      signal: AbortSignal.timeout(8_000),
+    });
+    out.keyStatus = res.status;
+    if (res.ok) {
+      const ids = ((await res.json()).data ?? []).map((m) => m.id);
+      const want = process.env.NEBIUS_MODEL_ID.trim();
+      out.modelFound = ids.includes(want);
+      out.modelIdHasSpaces = want !== process.env.NEBIUS_MODEL_ID;
+      if (!out.modelFound) {
+        out.similarModels = ids.filter((id) => /gpt-oss|nemotron/i.test(id)).slice(0, 8);
+      }
+    }
+  } catch (err) {
+    out.error = err.message;
+  }
+  return out;
+}
+
 async function chatJson(step, system, user, maxTokens) {
   const model = process.env.NEBIUS_MODEL_ID;
   const started = performance.now();
@@ -43,7 +68,10 @@ async function chatJson(step, system, user, maxTokens) {
   if (res.status === 400) res = await call({});
 
   const latencyMs = Math.round(performance.now() - started);
-  if (!res.ok) throw new Error(`Nebius HTTP ${res.status}`);
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 300);
+    throw new Error(`Nebius HTTP ${res.status} ${detail}`);
+  }
 
   const data = await res.json();
   const content = data.choices?.[0]?.message?.content ?? '';
