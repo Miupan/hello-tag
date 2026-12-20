@@ -12,5 +12,6 @@ RUN npm ci --omit=dev \
 
 COPY src ./src
 COPY scripts ./scripts
+COPY assets ./assets
 
 CMD ["npm", "start"]

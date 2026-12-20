@@ -15,6 +15,11 @@ const NAMES = [
   'world',
   'tag',
   'address-book',
+  'message-circle',
+  'link',
+  'forms',
+  'qrcode',
+  'arrow-up',
 ];
 
 const cache = Object.fromEntries(

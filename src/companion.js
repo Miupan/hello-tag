@@ -1,12 +1,18 @@
 // Public companion page: one-tap iMessage button, web tester for judges
 // without an iPhone, and a live redacted mirror of the last 5 turns.
 
+import { icon } from './icons.js';
+
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 
-export function renderCompanion({ phone }) {
+const TITLE = 'Hello Tag: a profile card for every event, by text';
+const DESCRIPTION =
+  "Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan.";
+
+export function renderCompanion({ phone, publicUrl = '' }) {
   const e164 = /^\+[1-9]\d{6,14}$/.test(phone ?? '') ? phone : null;
   const sms = e164 ? `sms:${e164}?&body=START` : null;
 
@@ -15,68 +21,145 @@ export function renderCompanion({ phone }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<title>Hello Tag: your event name tag, by text</title>
+<meta name="theme-color" content="#07120f">
+<title>${esc(TITLE)}</title>
+<meta name="description" content="${esc(DESCRIPTION)}">
 <meta property="og:title" content="Hello Tag">
-<meta property="og:description" content="Text an event link. Get a name tag with a QR code, right in iMessage.">
+<meta property="og:description" content="${esc(DESCRIPTION)}">
+<meta property="og:image" content="${esc(`${publicUrl}/assets/demo-screen.jpg`)}">
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; background: #000; color: #f5f5f7; line-height: 1.5;
-         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px 48px; }
-  h1 { font-size: 40px; line-height: 1.05; margin: 8px 0 12px; letter-spacing: -.02em; }
-  .kick { font-size: 13px; letter-spacing: .08em; opacity: .6; }
-  .lead { font-size: 18px; opacity: .85; margin: 0 0 24px; }
+  html, body { margin: 0; background: #07120f; color: #f5f5f7; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; line-height: 1.45;
+         -webkit-font-smoothing: antialiased; }
+  main { max-width: 560px; margin: 0 auto; position: relative; isolation: isolate; overflow: hidden;
+         padding: 0 max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  .bl { position: absolute; border-radius: 50%; filter: blur(60px); z-index: -1; opacity: .75; pointer-events: none; }
+  .ic { width: 1em; height: 1em; flex: none; }
+  .top { display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 600;
+         padding: max(22px, env(safe-area-inset-top)) 0 0; }
+  .top .brand { display: flex; gap: 7px; align-items: center; }
+  .top .brand .ic { font-size: 18px; }
+  .top .pill { font-size: 12px; font-weight: 500; opacity: .6; }
+  h1 { font-size: 42px; line-height: 1.02; letter-spacing: -.025em; margin: 34px 0 0; font-weight: 700; }
+  .lead { font-size: 17px; opacity: .78; margin: 14px 0 0; }
+
+  .stage { position: relative; display: flex; justify-content: center; margin: 30px 0 26px; }
+  .iphone { position: relative; width: 236px; padding: 9px; border-radius: 46px; background: #0b0b0c;
+            box-shadow: 0 0 0 1.5px #3a3a3c, 0 0 0 3px #161618, 0 40px 80px rgba(0,0,0,.6); }
+  .iphone .screen { border-radius: 37px; overflow: hidden; aspect-ratio: 393 / 852; background: #000; }
+  .iphone .screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .iphone .island { position: absolute; top: 19px; left: 50%; transform: translateX(-50%); width: 70px; height: 21px;
+                    border-radius: 12px; background: #000; }
+  .iphone .btn { position: absolute; width: 3px; background: #2a2a2c; border-radius: 2px; }
+  .stage .link { position: absolute; z-index: 2; left: 0; top: 4px; background: #0a84ff; color: #fff; font-size: 13px;
+                 padding: 7px 12px; border-radius: 16px; border-bottom-left-radius: 5px; }
+
+  .tap { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  .tap::after { content: ""; position: absolute; left: var(--rx, 50%); top: var(--ry, 50%); width: 200%; aspect-ratio: 1;
+                border-radius: 50%; pointer-events: none; opacity: 0; transform: translate(-50%, -50%) scale(.15);
+                background: radial-gradient(circle, rgba(0,0,0,.16), rgba(0,0,0,.08) 40%, transparent 70%); }
+  .rip::after { animation: rip 1.1s cubic-bezier(.25,.6,.3,1); }
+  @keyframes rip { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.15); } 18% { opacity: 1; }
+                   55% { opacity: .85; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }
   .cta { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px;
          background: #fff; color: #000; font-size: 17px; font-weight: 600; text-decoration: none; }
-  .note { font-size: 13px; opacity: .6; margin: 10px 0 0; }
-  ol { padding-left: 20px; margin: 28px 0; } li { margin: 6px 0; }
-  h2 { font-size: 13px; letter-spacing: .08em; opacity: .6; font-weight: 500; margin: 40px 0 12px; }
-  .box { border: .5px solid rgba(255,255,255,.2); padding: 14px; }
-  .log { min-height: 120px; max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-  .b { max-width: 85%; padding: 8px 12px; border-radius: 18px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .me { align-self: flex-end; background: #0a84ff; }
-  .bot { align-self: flex-start; background: #262628; }
-  .bot a { color: #64d2ff; }
-  .bot img { display: block; width: 160px; margin-top: 8px; background: #fff; }
-  form { display: flex; gap: 8px; margin-top: 12px; }
-  input { flex: 1; min-height: 44px; background: #1c1c1e; color: #fff; border: .5px solid rgba(255,255,255,.2);
-          padding: 0 12px; font-size: 16px; }
-  button { min-height: 44px; padding: 0 16px; background: #fff; color: #000; border: 0; font-weight: 600; font-size: 15px; }
-  .err { color: #ff6961; font-size: 13px; margin: 6px 0 0; min-height: 1em; }
-  .turn { border-bottom: .5px solid rgba(255,255,255,.15); padding: 10px 0; font-size: 14px; }
-  .turn .meta { font: 11px ui-monospace, SFMono-Regular, monospace; opacity: .55; }
+  .cta .ic { font-size: 22px; }
+  .note { font-size: 13px; opacity: .55; margin: 10px 0 0; text-align: center; }
+
+  .sec { font-size: 12px; letter-spacing: .1em; opacity: .55; font-weight: 500; margin: 44px 0 14px; text-transform: uppercase; }
+  .steps { margin: 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,.14); }
+  .step { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,.14); }
+  .step .num { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.3); font-size: 20px; }
+  .step b { display: block; font-size: 16px; }
+  .step span { font-size: 14px; opacity: .65; }
+
+  .chat { border: 1px solid rgba(255,255,255,.16); background: rgba(0,0,0,.35);
+          -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+  .chat .hd { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(255,255,255,.1);
+              font-size: 14px; font-weight: 600; }
+  .chat .av { width: 28px; height: 28px; display: grid; place-items: center; background: #fff; color: #000; font-size: 16px; }
+  .chat .hd small { display: block; font-weight: 400; opacity: .55; font-size: 12px; }
+  .log { padding: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 150px; max-height: 460px; overflow-y: auto; }
+  .log > * { flex: none; }
+  .hint { align-self: center; font-size: 12px; opacity: .45; margin: auto 0; }
+  .b { max-width: 82%; padding: 8px 12px; border-radius: 18px; font-size: 15px; line-height: 1.35;
+       white-space: pre-wrap; overflow-wrap: anywhere; }
+  .me { align-self: flex-end; background: #0a84ff; border-bottom-right-radius: 6px; }
+  .bot { align-self: flex-start; background: #2c2c2e; border-bottom-left-radius: 6px; }
+  .bot a { color: #64d2ff; text-decoration: none; }
+  .b.img { padding: 0; background: none; overflow: hidden; border-radius: 14px; width: 160px; }
+  .b.img img { display: block; width: 100%; }
+  form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid rgba(255,255,255,.1); }
+  input { flex: 1; min-width: 0; min-height: 40px; background: #1c1c1e; color: #fff; border: 1px solid rgba(255,255,255,.14);
+          border-radius: 20px; padding: 0 14px; font-size: 16px; font-family: inherit; }
+  .send { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #0a84ff; color: #fff;
+          display: grid; place-items: center; font-size: 20px; cursor: pointer; }
+  .err { color: #ff6961; font-size: 13px; margin: 0; padding: 0 14px; min-height: 0; }
+  .err:not(:empty) { padding-bottom: 10px; }
+
+  .turns { display: grid; gap: 10px; }
+  .turn { border: 1px solid rgba(255,255,255,.12); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .turn .meta { font: 11px ui-monospace, SFMono-Regular, monospace; opacity: .5; }
+  .turn .b { font-size: 14px; max-width: 92%; }
+  .empty { font-size: 13px; opacity: .55; margin: 0; }
+  footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.14); font-size: 12px; opacity: .55;
+           display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  @media (prefers-reduced-motion: reduce) { .rip::after { animation: none; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="kick">HELLO TAG</div>
-  <h1>Your event name tag, by text.</h1>
-  <p class="lead">Text an event link. Hello Tag reads the event, asks what fits it, and sends back a name tag with a QR code. No app, no login.</p>
-  ${
-    sms
-      ? `<a class="cta" href="${esc(sms)}">Text START on iMessage</a>
-  <p class="note">Opens Messages with START ready to send to ${esc(e164)}.</p>`
-      : '<p class="note">The iMessage number is not set up yet. Try the web tester below.</p>'
-  }
-  <ol>
-    <li>Send the link to the event you're going to.</li>
-    <li>Answer one question: your name, what you're working on, and the links that fit this event.</li>
-    <li>Get your tag and QR. Show it at the door, people scan, you're connected.</li>
-  </ol>
+  <div class="bl" style="width:340px;height:340px;left:-140px;top:-60px;background:#1f8f6e"></div>
+  <div class="bl" style="width:300px;height:300px;right:-150px;top:260px;background:#1d6f86"></div>
+  <div class="bl" style="width:280px;height:280px;left:-120px;top:900px;background:#17604a"></div>
+  <div class="bl" style="width:320px;height:320px;right:-160px;top:1500px;background:#1c5a6e"></div>
 
-  <h2>TRY IT ON THE WEB</h2>
-  <div class="box">
-    <div class="log" id="log" aria-live="polite"></div>
-    <form id="f">
-      <input id="t" name="t" autocomplete="off" placeholder="START" aria-label="Message">
-      <button type="submit">Send</button>
-    </form>
-    <p class="err" id="err"></p>
+  <div class="top"><div class="brand">${icon('tag')} Hello Tag</div><div class="pill">iMessage · no app</div></div>
+
+  <h1>A profile card for every event, by text.</h1>
+  <p class="lead">Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan. No app, no login.</p>
+
+  <div class="stage" aria-hidden="true">
+    <div class="link">websummit.com</div>
+    <div class="iphone">
+      <div class="btn" style="left:-3px;top:110px;height:30px"></div>
+      <div class="btn" style="left:-3px;top:155px;height:48px"></div>
+      <div class="btn" style="right:-3px;top:140px;height:70px"></div>
+      <div class="screen"><img src="/assets/demo-screen.jpg" width="393" height="852" alt=""></div>
+      <div class="island"></div>
+    </div>
   </div>
 
-  <h2>LIVE CONVERSATIONS (LAST 5, REDACTED)</h2>
-  <div id="turns"><p class="note">No conversations yet.</p></div>
+  ${
+    sms
+      ? `<a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text START on iMessage</a>
+  <p class="note">Opens Messages with START ready to send.</p>`
+      : '<p class="note">The iMessage number is not set up yet. Try it on the web below.</p>'
+  }
+
+  <h2 class="sec">How it works</h2>
+  <ol class="steps">
+    <li class="step"><div class="num">${icon('link')}</div><div><b>Send the event link</b><span>Any event page. Hello Tag reads what kind of event it is.</span></div></li>
+    <li class="step"><div class="num">${icon('forms')}</div><div><b>Answer in one message</b><span>Name, role, what you're working on, and the links that fit.</span></div></li>
+    <li class="step"><div class="num">${icon('qrcode')}</div><div><b>Share your card</b><span>Show it to the people you meet. One scan and you're connected.</span></div></li>
+  </ol>
+
+  <h2 class="sec">Try it on the web</h2>
+  <div class="chat">
+    <div class="hd"><div class="av">${icon('tag')}</div><div>Hello Tag<small>Same bot as iMessage</small></div></div>
+    <div class="log" id="log" aria-live="polite"><div class="hint" id="hint">Type START to begin</div></div>
+    <p class="err" id="err"></p>
+    <form id="f">
+      <input id="t" name="t" autocomplete="off" placeholder="iMessage" aria-label="Message">
+      <button class="send" type="submit" aria-label="Send">${icon('arrow-up')}</button>
+    </form>
+  </div>
+
+  <h2 class="sec">Live conversations · last 5, redacted</h2>
+  <div class="turns" id="turns"><p class="empty">No conversations yet.</p></div>
+
+  <footer><span>Built for Merry Shipmas</span><span>Linq iMessage · Nebius gpt-oss-120b</span></footer>
 </main>
 <script>
   const id = localStorage.getItem('ht-id') || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
@@ -85,7 +168,18 @@ export function renderCompanion({ phone }) {
   const t = document.getElementById('t');
   const err = document.getElementById('err');
 
-  function bubble(cls, text, img) {
+  // Soft glow from the point you touch, like the card page.
+  document.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.tap');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--rx', (e.clientX - r.left) + 'px');
+    el.style.setProperty('--ry', (e.clientY - r.top) + 'px');
+    el.classList.remove('rip'); void el.offsetWidth; el.classList.add('rip');
+  });
+  document.addEventListener('animationend', (e) => e.target.classList?.remove('rip'));
+
+  function bubble(box, cls, text) {
     const d = document.createElement('div');
     d.className = 'b ' + cls;
     if (/^https?:\\/\\/\\S+$/.test(text)) {
@@ -95,9 +189,16 @@ export function renderCompanion({ phone }) {
     } else {
       d.textContent = text;
     }
-    if (img) { const i = document.createElement('img'); i.src = img; i.alt = 'QR code'; d.appendChild(i); }
-    log.appendChild(d);
-    log.scrollTop = log.scrollHeight;
+    box.appendChild(d);
+    return d;
+  }
+  function picture(box, src) {
+    const d = document.createElement('div');
+    d.className = 'b bot img';
+    const i = document.createElement('img');
+    i.src = src; i.alt = 'Your Hello Tag card';
+    i.onload = () => { log.scrollTop = log.scrollHeight; };
+    d.appendChild(i); box.appendChild(d);
   }
 
   t.addEventListener('input', () => { err.textContent = ''; });
@@ -105,13 +206,21 @@ export function renderCompanion({ phone }) {
     e.preventDefault();
     const text = t.value.trim();
     if (!text) { err.textContent = 'Type a message first, like START.'; return; }
-    bubble('me', text);
+    document.getElementById('hint')?.remove();
+    bubble(log, 'me', text);
+    log.scrollTop = log.scrollHeight;
     t.value = '';
     try {
       const r = await fetch('/api/brain', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ from: id, text }) });
       const out = await r.json();
-      (out.replies || []).forEach((line, i, all) => bubble('bot', line, i === all.length - 1 && out.media ? out.media[0] : null));
+      const replies = out.replies || [];
+      replies.forEach((line, i) => {
+        // The card picture goes right after the first line, as in iMessage.
+        bubble(log, 'bot', line);
+        if (i === 0 && out.media && out.media[0]) picture(log, out.media[0]);
+      });
+      log.scrollTop = log.scrollHeight;
       loadTurns();
     } catch { err.textContent = 'Could not reach Hello Tag. Try again.'; }
   });
@@ -125,10 +234,11 @@ export function renderCompanion({ phone }) {
       for (const turn of turns) {
         const d = document.createElement('div'); d.className = 'turn';
         const m = document.createElement('div'); m.className = 'meta';
-        m.textContent = turn.channel + ' · ' + turn.person + ' · ' + turn.latencyMs + ' ms · ' + new Date(turn.at).toLocaleTimeString();
-        const a = document.createElement('div'); a.textContent = '> ' + turn.inbound;
-        const b = document.createElement('div'); b.style.opacity = '.75'; b.textContent = turn.replies.join(' / ');
-        d.append(m, a, b); box.appendChild(d);
+        m.textContent = (turn.channel === 'linq' ? 'imessage' : turn.channel) + ' · ' + turn.person + ' · ' + turn.latencyMs + ' ms · ' + new Date(turn.at).toLocaleTimeString();
+        d.appendChild(m);
+        if (turn.inbound) bubble(d, 'me', turn.inbound);
+        for (const line of turn.replies) bubble(d, 'bot', line);
+        box.appendChild(d);
       }
     } catch {}
   }

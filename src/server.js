@@ -10,6 +10,9 @@ import { verifyWebhook } from './linq.js';
 import { recentTurns } from './turns.js';
 import { nebiusCheck } from './nebius.js';
 import { allow, perMinute, clientAddress, SLOW_DOWN } from './limits.js';
+import { readFileSync } from 'node:fs';
+
+const DEMO_SCREEN = readFileSync(new URL('../assets/demo-screen.jpg', import.meta.url));
 
 function send(res, status, type, body, extra = {}) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
@@ -111,7 +114,12 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       }
 
       if (req.method === 'GET' && path === '/') {
-        return send(res, 200, 'text/html; charset=utf-8', renderCompanion({ phone: process.env.LINQ_PHONE }));
+        return send(res, 200, 'text/html; charset=utf-8', renderCompanion({ phone: process.env.LINQ_PHONE, publicUrl: publicUrl() }));
+      }
+
+      // The one picture on the landing page: a demo card with made-up details.
+      if (req.method === 'GET' && path === '/assets/demo-screen.jpg') {
+        return send(res, 200, 'image/jpeg', DEMO_SCREEN, { 'Cache-Control': 'public, max-age=86400' });
       }
 
       return send(res, 404, 'text/plain', 'Not found');
