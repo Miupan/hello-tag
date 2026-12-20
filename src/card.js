@@ -5,6 +5,7 @@ import { palette } from './color.js';
 import { icon } from './icons.js';
 import { START_WORD, smsHref } from './start.js';
 import { walletReady } from './wallet.js';
+import { expiresAt } from './store.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -47,6 +48,42 @@ export function displayHandle(type, url) {
     return url;
   }
 }
+
+// "27 Dec 2026", in the owner's time zone.
+export function expiryDay(card) {
+  const at = expiresAt(card);
+  if (Number.isNaN(at.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: process.env.STATS_TIMEZONE || 'Asia/Tokyo' })
+    .format(at);
+}
+
+// Shown for a card link that no longer works (expired or deleted).
+export function renderGone() {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><title>Card no longer available · Hello Tag</title>
+<style>
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #101418; color: #fff;
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; text-align: center; }
+  main { padding: 32px 24px; max-width: 360px; }
+  .ic { font-size: 32px; opacity: .8; }
+  h1 { font-size: 22px; margin: 12px 0 6px; }
+  p { margin: 0 0 24px; opacity: .75; font-size: 15px; }
+  a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; color: #fff; text-decoration: none;
+      font-weight: 600; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.35); }
+</style></head>
+<body><main>
+  ${icon('tag')}
+  <h1>This card is no longer available</h1>
+  <p>Hello Tag cards are deleted ${cardTtlDaysText()} after they're made, or sooner if their owner deletes them.</p>
+  <a href="/">Make your own card</a>
+</main></body></html>`;
+}
+
+const cardTtlDaysText = () => {
+  const n = Math.max(1, Math.floor(Number(process.env.CARD_TTL_DAYS)) || 7);
+  return n === 1 ? '1 day' : `${n} days`;
+};
 
 function telemetryLine(telemetry) {
   if (!telemetry?.length) return 'Nebius not connected · rule-based fallback, no AI used';
@@ -289,7 +326,7 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
       <a class="add tap" href="${esc(vcfUrl)}">${icon('address-book')}Add to contacts</a>
       ${wallet ? `<a class="add wallet tap" hidden href="${esc(cardUrl)}/card.pkpass">${icon('wallet')}Add to Apple Wallet</a>` : ''}
       ${yourTurn}
-      <div class="foot">Made with <a href="/" style="color:inherit">Hello Tag</a> · <a href="/privacy" style="color:inherit">Privacy</a><br>${telemetryLine(card.telemetry)}</div>
+      <div class="foot">${expiryDay(card) ? `This card is deleted on ${esc(expiryDay(card))}.<br>` : ''}Made with <a href="/" style="color:inherit">Hello Tag</a> · <a href="/privacy" style="color:inherit">Privacy</a><br>${telemetryLine(card.telemetry)}</div>
     </section>
   </div>
 </main>

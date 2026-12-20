@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import forge from 'node-forge';
 import { palette } from './color.js';
 import { displayHandle } from './card.js';
+import { expiresAt } from './store.js';
 
 const ASSETS = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'pass');
 const IMAGES = ['icon.png', 'icon@2x.png', 'icon@3x.png', 'logo.png', 'logo@2x.png', 'logo@3x.png'];
@@ -87,6 +88,8 @@ export function passJson(card, publicUrl, id = loadIdentity()) {
     passTypeIdentifier: id?.passTypeIdentifier ?? 'pass.example.hellotag',
     teamIdentifier: id?.teamIdentifier ?? 'TEAMID0000',
     serialNumber: card.id,
+    // Wallet greys the pass out when its card is deleted.
+    ...(Number.isNaN(expiresAt(card).getTime()) ? {} : { expirationDate: expiresAt(card).toISOString().replace(/\.\d{3}Z$/, 'Z') }),
     organizationName: 'Hello Tag',
     description: `${p.name}'s Hello Tag card`,
     logoText: 'Hello Tag',

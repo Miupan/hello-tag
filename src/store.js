@@ -31,6 +31,14 @@ function open() {
       messages INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (person, channel, day)
     );
+    -- How many cards were made per day and channel. Cards themselves are deleted after CARD_TTL_DAYS,
+    -- so the owner's numbers come from here.
+    CREATE TABLE IF NOT EXISTS cards_made (
+      day TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      n INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day, channel)
+    );
   `);
   // Who made each card (hashed sender key), so they can delete their own cards.
   // Kept outside the card JSON so it is never shown anywhere.
@@ -39,7 +47,28 @@ function open() {
   } catch {
     // Column already there.
   }
+  // First run with cards_made: count the cards that already exist.
+  if (!db.prepare('SELECT 1 FROM cards_made LIMIT 1').get()) {
+    const add = db.prepare(
+      `INSERT INTO cards_made (day, channel, n) VALUES (?, ?, 1)
+       ON CONFLICT (day, channel) DO UPDATE SET n = n + 1`,
+    );
+    for (const r of db.prepare(`SELECT created_at, COALESCE(json_extract(data, '$.channel'), 'unknown') AS channel FROM cards`).all()) {
+      add.run(dayOf(new Date(r.created_at)), r.channel);
+    }
+  }
   return db;
+}
+
+// Cards are deleted this many days after they are made (default 7).
+export const cardTtlDays = () => Math.max(1, Math.floor(Number(process.env.CARD_TTL_DAYS)) || 7);
+const ttlMs = () => cardTtlDays() * 86_400_000;
+export const expiresAt = (card) => new Date(new Date(card.createdAt).getTime() + ttlMs());
+
+// Delete every card past its time. Returns how many.
+export function purgeExpiredCards(now = new Date()) {
+  const cutoff = new Date(now.getTime() - ttlMs()).toISOString();
+  return Number(open().prepare('DELETE FROM cards WHERE created_at < ?').run(cutoff).changes);
 }
 
 export function createCard({ profile, event, telemetry, channel = null, owner = null }) {
@@ -48,12 +77,25 @@ export function createCard({ profile, event, telemetry, channel = null, owner = 
   open()
     .prepare('INSERT INTO cards (id, data, created_at, owner) VALUES (?, ?, ?, ?)')
     .run(id, JSON.stringify(card), card.createdAt, owner);
+  open()
+    .prepare(
+      `INSERT INTO cards_made (day, channel, n) VALUES (?, ?, 1)
+       ON CONFLICT (day, channel) DO UPDATE SET n = n + 1`,
+    )
+    .run(dayOf(new Date(card.createdAt)), channel ?? 'unknown');
   return card;
 }
 
 export function getCard(id) {
   const row = open().prepare('SELECT data FROM cards WHERE id = ?').get(id);
-  return row ? JSON.parse(row.data) : null;
+  if (!row) return null;
+  const card = JSON.parse(row.data);
+  // Past its time but not purged yet: delete it now.
+  if (expiresAt(card) <= new Date()) {
+    open().prepare('DELETE FROM cards WHERE id = ?').run(id);
+    return null;
+  }
+  return card;
 }
 
 // "DELETE MY CARDS": remove every card this sender made. Returns how many.
@@ -89,18 +131,13 @@ export function stats(days = 7) {
         .map((r) => [r.channel, r.n]),
     );
   const cardsBy = Object.fromEntries(
-    d.prepare(`SELECT COALESCE(json_extract(data, '$.channel'), 'unknown') AS channel, COUNT(*) AS n FROM cards GROUP BY 1`)
-      .all()
-      .map((r) => [r.channel, r.n]),
+    d.prepare('SELECT channel, SUM(n) AS n FROM cards_made GROUP BY channel').all().map((r) => [r.channel, r.n]),
   );
-  const recentCards = d
-    .prepare('SELECT created_at FROM cards WHERE created_at >= ?')
-    .all(new Date(Date.now() - (days + 1) * 86_400_000).toISOString())
-    .map((r) => dayOf(new Date(r.created_at)));
+  const cardsOn = (day) => d.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM cards_made WHERE day = ?').get(day).n;
   const daily = [];
   for (let i = 0; i < days; i++) {
     const day = dayOf(new Date(Date.now() - i * 86_400_000));
-    daily.push({ day, people: people('WHERE day = ?', day), cards: recentCards.filter((x) => x === day).length });
+    daily.push({ day, people: people('WHERE day = ?', day), cards: cardsOn(day) });
   }
   const last = d.prepare('SELECT MAX(last_at) AS at, SUM(messages) AS messages FROM visits').get();
   return {

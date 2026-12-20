@@ -94,7 +94,8 @@ export function renderPrivacy() {
 
   <h2>How long we keep it</h2>
   <ul>
-    <li>Cards: until you delete them, or until the project ends.</li>
+    <li>Cards: deleted automatically 7 days after they're made, or right away if you delete them first.
+      A pass you added to Apple Wallet stays on your phone, but it shows as expired on that day.</li>
     <li>An unfinished chat: in memory only, until you finish it or the server restarts.</li>
     <li>User counts: the scrambled code and the day, for as long as the project runs.</li>
   </ul>
@@ -102,8 +103,9 @@ export function renderPrivacy() {
   <h2>Delete your cards</h2>
   <p>Text <code>DELETE MY CARDS</code> to Hello Tag from the same phone, or type it in the web preview in the same
   browser. Every card you made there is deleted right away, and its link stops working.</p>
-  <p>Cards made on or before 20 December 2026 may not be found this way. If yours stays up, open a
-  <a href="${ISSUES}">GitHub issue</a> with the name and event on the card (not the link), and we'll remove it.</p>
+  <p>Cards made on or before 20 December 2026 may not be found this way. They are still deleted automatically
+  7 days after they were made. If you want yours gone sooner, open a <a href="${ISSUES}">GitHub issue</a> with the
+  name and event on the card (not the link), and we'll remove it.</p>
 
   <h2>Children</h2>
   <p>Hello Tag is not meant for children under 13.</p>
@@ -124,7 +126,8 @@ export function renderTerms() {
   and cards may be removed when it ends.</p>
 
   <h2>Your card is public by link</h2>
-  <p>Anyone who has your card's link can see it and save its contact details. Only put on it what you're happy to share.</p>
+  <p>Anyone who has your card's link can see it and save its contact details. Only put on it what you're happy to share.
+  Cards are deleted 7 days after they're made; after that the link stops working.</p>
 
   <h2>What you may send</h2>
   <ul>

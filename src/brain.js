@@ -8,7 +8,7 @@ import { findUrl, readEvent, describeEvent } from './event.js';
 import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
 import { BUTTON_LABELS } from './fields.js';
 import { warmCardImage } from './cardimage.js';
-import { createCard, deleteCardsBy } from './store.js';
+import { createCard, deleteCardsBy, cardTtlDays } from './store.js';
 
 const sessions = new Map(); // senderKey -> { step: 'answer' | 'name', event, telemetry, partial? }
 
@@ -195,7 +195,7 @@ async function respond(senderKey, text, publicUrl) {
     warmCardImage(card, publicUrl);
     const cardUrl = `${publicUrl}/p/${card.id}`;
     return {
-      replies: [DONE[session.event.kind] ?? DONE.work, cardUrl],
+      replies: [`${DONE[session.event.kind] ?? DONE.work} It stays up for ${cardTtlDays()} days.`, cardUrl],
       media: [`${cardUrl}/card.png`],
       telemetry: telemetry ? [telemetry] : [],
       card,

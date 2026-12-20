@@ -165,6 +165,24 @@ try {
   const vtext = await vcf.text();
   check('Contact file works', vcf.status === 200 && vtext.startsWith('BEGIN:VCARD') && vtext.includes('FN:Aki Demo'));
 
+  // Cards expire after CARD_TTL_DAYS (7): the page shows the day, an old card is gone, purge removes it.
+  {
+    const store = await import('../src/store.js');
+    const page = await (await fetch(cardUrl)).text();
+    check('Card back says when it is deleted', /This card is deleted on \d{1,2} [A-Z][a-z]{2} \d{4}\./.test(page));
+    const before = store.stats().cardsTotal;
+    const old = store.createCard({ profile: { name: 'Old Card', links: [] }, event: { eventName: 'Past' }, telemetry: [], channel: 'web' });
+    const { DatabaseSync } = await import('node:sqlite');
+    const raw = new DatabaseSync(join(process.env.DATA_DIR, 'hello-tag.db'));
+    const past = new Date(Date.now() - 8 * 86_400_000).toISOString();
+    raw.prepare('UPDATE cards SET created_at = ?, data = json_set(data, \'$.createdAt\', ?) WHERE id = ?').run(past, past, old.id);
+    raw.close();
+    const gone = await fetch(`${base}/p/${old.id}`);
+    check('Expired card shows a no-longer-available page', gone.status === 404 && (await gone.text()).includes('This card is no longer available'));
+    check('Expired card is deleted from the database', store.getCard(old.id) === null && store.purgeExpiredCards() === 0);
+    check('Card counts survive deletion', store.stats().cardsTotal === before + 1);
+  }
+
   // Apple Wallet: off without a certificate, a signed pass with one (a throwaway test certificate here).
   delete process.env.PASS_P12_BASE64;
   resetWallet();
@@ -189,6 +207,11 @@ try {
     const buf = Buffer.from(await res.arrayBuffer());
     const page = await (await fetch(cardUrl)).text();
     check('Wallet pass is a signed zip', res.status === 200 && res.headers.get('content-type') === 'application/vnd.apple.pkpass' && buf.subarray(0, 2).toString() === 'PK' && ['pass.json', 'manifest.json', 'signature', 'icon.png'].every((f) => buf.includes(f)));
+    {
+      const cut = buf.indexOf('{"formatVersion"');
+      const pj = cut >= 0 ? buf.subarray(cut, buf.indexOf('}]', buf.indexOf('"barcode"')) + 200).toString() : '';
+      check('Wallet pass expires with the card', /"expirationDate":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"/.test(pj));
+    }
     check('Card back offers Add to Apple Wallet', page.includes('Add to Apple Wallet') && page.includes('/card.pkpass'));
     delete process.env.PASS_P12_BASE64;
     delete process.env.PASS_P12_PASSWORD;
@@ -261,7 +284,7 @@ try {
     const { DONE } = await import('../src/brain.js');
     const { EVENT_KINDS } = await import('../src/fields.js');
     check('Every event kind has its own done message', EVENT_KINDS.every((k) => DONE[k]) && new Set(Object.values(DONE)).size === EVENT_KINDS.length);
-    check('Done message matches the event kind', b3.replies?.[0] === DONE[b3.card?.event.kind], b3.replies?.[0]);
+    check('Done message matches the event kind', b3.replies?.[0] === `${DONE[b3.card?.event.kind]} It stays up for 7 days.`, b3.replies?.[0]);
   }
 
   // A hostile page cannot put links or phone numbers into the bot's reply.

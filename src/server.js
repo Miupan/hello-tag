@@ -2,8 +2,8 @@ import http from 'node:http';
 import { pathToFileURL } from 'node:url';
 import QRCode from 'qrcode';
 import { cardImage } from './cardimage.js';
-import { getCard } from './store.js';
-import { renderCardPage, renderVCard } from './card.js';
+import { getCard, purgeExpiredCards } from './store.js';
+import { renderCardPage, renderVCard, renderGone } from './card.js';
 import { walletReady, walletPass } from './wallet.js';
 import { renderCompanion } from './companion.js';
 import { adminEnabled, adminAuthorized, renderAdmin } from './admin.js';
@@ -89,7 +89,10 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       const m = path.match(/^\/p\/([\w-]+)(\/qr\.png|\/card\.png|\/contact\.vcf|\/card\.pkpass)?$/);
       if (req.method === 'GET' && m) {
         const card = getCard(m[1]);
-        if (!card) return send(res, 404, 'text/plain', 'Not found');
+        if (!card) {
+          if (m[2]) return send(res, 404, 'text/plain', 'Not found');
+          return send(res, 404, 'text/html; charset=utf-8', renderGone(), { 'Cache-Control': 'no-store' });
+        }
 
         if (m[2] === '/qr.png') {
           const png = await QRCode.toBuffer(`${publicUrl()}/p/${card.id}`, { width: 480, margin: 2 });
@@ -171,6 +174,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
         `http://localhost:${port}`).replace(/\/$/, ''),
   });
   app.listen(port, () => console.log(`Hello Tag on http://localhost:${port}`));
+  // Delete cards past their time now and every hour.
+  const purge = () => {
+    try {
+      const n = purgeExpiredCards();
+      if (n) console.log(`[cards] deleted ${n} expired card(s)`);
+    } catch (err) {
+      console.error('[cards] purge failed:', err.message);
+    }
+  };
+  purge();
+  setInterval(purge, 3_600_000).unref();
   if (process.env.LINQ_API_KEY && !process.env.HASH_SECRET) {
     console.warn('Set HASH_SECRET before going live: it protects hashed phone numbers.');
   }

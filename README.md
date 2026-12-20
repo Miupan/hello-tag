@@ -102,6 +102,8 @@ npm test                        # fictional data only, no keys needed
 | `GET /p/:id/contact.vcf` | Add to contacts |
 | `GET /p/:id/card.pkpass` | Add to Apple Wallet (off unless `PASS_P12_BASE64` and `PASS_P12_PASSWORD` are set: a Pass Type ID certificate exported from Keychain as .p12, base64) |
 
+Cards are deleted `CARD_TTL_DAYS` (default 7) days after they are made: hourly, and on first open of an old link. Their Wallet passes expire the same day, and the counts on `/admin` are kept.
+
 ## Code map
 
 | File | What |
