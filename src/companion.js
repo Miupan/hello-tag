@@ -269,7 +269,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
       <p class="sub">Add your card to Apple Wallet and show the QR anytime, even offline. It's deleted after 7 days.</p>
     </div>
     <div class="slot" aria-hidden="true">
-      <div class="pass"><div class="hd"><span>Hello Tag</span><span><small>EVENT</small>Web Summit</span></div><div class="lb">PRODUCT DESIGNER · ACME</div><div class="nm">Mei Tanaka</div><div class="qr"><i></i></div></div>
+      <div class="pass"><div class="hd"><span>Hello Tag</span><span><small>EVENT</small>Web Summit</span></div><div class="lb">PRODUCT DESIGNER · NORTHPEAK</div><div class="nm">Lena Fischer</div><div class="qr"><i></i></div></div>
       <div class="pocket"><span>${icon('wallet')} Apple Wallet</span></div>
     </div>
   </section>

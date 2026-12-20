@@ -149,7 +149,7 @@ try {
   const cardHtml = cardPage.startsWith('http') ? await (await fetch(cardPage)).text() : '';
   check('Split iMessage answer makes one card', split.filter((m) => /\/card\.png$/.test(m.body.message.parts[1]?.url ?? '')).length === 1, splitText.slice(0, 300));
   check('No part of the split answer is read as a new event', !/Got it:|link to the event/.test(splitText));
-  check('Late links are added to the card, the comma is ignored', split.length === 4 && split.slice(2).every((m) => /^Your card is updated: 1 link added\. Tap your card link to see it\./.test(m.body.message.parts[0].value)), `${split.length} messages`);
+  check('Late links are added to the card, the comma is ignored', split.length === 4 && split.slice(2).every((m) => /^Your card is updated: 1 link added\. Tap the card link I sent first to see it\./.test(m.body.message.parts[0].value)), `${split.length} messages`);
   check('Both split links end up on the card', cardHtml.includes('mei.example.com') && cardHtml.includes('github.com/meidemo'));
   // Even when a link comes seconds later, after the card is done.
   await new Promise((r) => setTimeout(r, 1200));
