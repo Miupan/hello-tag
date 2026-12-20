@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { cardImage } from './cardimage.js';
 import { getCard } from './store.js';
 import { renderCardPage, renderVCard } from './card.js';
+import { walletReady, walletPass } from './wallet.js';
 import { renderCompanion } from './companion.js';
 import { adminEnabled, adminAuthorized, renderAdmin } from './admin.js';
 import { renderTerms, renderPrivacy } from './legal.js';
@@ -85,7 +86,7 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
         return json(res, 200, { turns: recentTurns() });
       }
 
-      const m = path.match(/^\/p\/([\w-]+)(\/qr\.png|\/card\.png|\/contact\.vcf)?$/);
+      const m = path.match(/^\/p\/([\w-]+)(\/qr\.png|\/card\.png|\/contact\.vcf|\/card\.pkpass)?$/);
       if (req.method === 'GET' && m) {
         const card = getCard(m[1]);
         if (!card) return send(res, 404, 'text/plain', 'Not found');
@@ -105,6 +106,14 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
             const png = await QRCode.toBuffer(`${publicUrl()}/p/${card.id}`, { width: 480, margin: 2 });
             return send(res, 200, 'image/png', png, { 'Cache-Control': 'no-store' });
           }
+        }
+        if (m[2] === '/card.pkpass') {
+          if (!walletReady()) return send(res, 404, 'text/plain', 'Not found');
+          const safe = card.profile.name.replace(/[^\w.-]+/g, '-').slice(0, 40) || 'card';
+          return send(res, 200, 'application/vnd.apple.pkpass', walletPass(card, publicUrl()), {
+            'Content-Disposition': `attachment; filename="${safe}.pkpass"`,
+            'Cache-Control': 'no-store',
+          });
         }
         if (m[2] === '/contact.vcf') {
           const safe = card.profile.name.replace(/[^\w.-]+/g, '-').slice(0, 40) || 'contact';

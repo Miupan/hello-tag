@@ -100,6 +100,7 @@ npm test                        # fictional data only, no keys needed
 | `GET /p/:id/card.png` | Card picture sent in the chat |
 | `GET /p/:id/qr.png` | QR code only |
 | `GET /p/:id/contact.vcf` | Add to contacts |
+| `GET /p/:id/card.pkpass` | Add to Apple Wallet (off unless `PASS_P12_BASE64` and `PASS_P12_PASSWORD` are set: a Pass Type ID certificate exported from Keychain as .p12, base64) |
 
 ## Code map
 

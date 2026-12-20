@@ -17,6 +17,8 @@ process.env.RATE_LIMIT_PER_MIN = '1000'; // the smoke test talks fast; limits ar
 // Throwaway database for this run.
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'hello-tag-'));
 import { createApp } from '../src/server.js';
+import { resetWallet } from '../src/wallet.js';
+import forge from 'node-forge';
 import { nebiusReady } from '../src/nebius.js';
 import { normalizeLink } from '../src/fields.js';
 import { parseCssColor, usableBrandColor, palette } from '../src/color.js';
@@ -162,6 +164,37 @@ try {
   const vcf = await fetch(`${cardUrl}/contact.vcf`);
   const vtext = await vcf.text();
   check('Contact file works', vcf.status === 200 && vtext.startsWith('BEGIN:VCARD') && vtext.includes('FN:Aki Demo'));
+
+  // Apple Wallet: off without a certificate, a signed pass with one (a throwaway test certificate here).
+  delete process.env.PASS_P12_BASE64;
+  resetWallet();
+  check('Wallet is off without a certificate', (await fetch(`${cardUrl}/card.pkpass`)).status === 404 && !(await (await fetch(cardUrl)).text()).includes('Add to Apple Wallet'));
+  {
+    const pk = forge.pki;
+    const keys = pk.rsa.generateKeyPair(1024);
+    const cert = pk.createCertificate();
+    cert.publicKey = keys.publicKey;
+    cert.serialNumber = '01';
+    cert.validity.notBefore = new Date(Date.now() - 864e5);
+    cert.validity.notAfter = new Date(Date.now() + 864e5);
+    const subject = [{ type: '0.9.2342.19200300.100.1.1', value: 'pass.test.hellotag' }, { name: 'organizationalUnitName', value: 'TEAM123456' }, { name: 'commonName', value: 'Test only' }];
+    cert.setSubject(subject);
+    cert.setIssuer(subject);
+    cert.sign(keys.privateKey, forge.md.sha256.create());
+    process.env.PASS_P12_BASE64 = forge.util.encode64(forge.asn1.toDer(forge.pkcs12.toPkcs12Asn1(keys.privateKey, [cert], 'pw', { algorithm: '3des' })).getBytes());
+    process.env.PASS_P12_PASSWORD = 'pw';
+    process.env.PASS_WWDR_PEM = pk.certificateToPem(cert);
+    resetWallet();
+    const res = await fetch(`${cardUrl}/card.pkpass`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    const page = await (await fetch(cardUrl)).text();
+    check('Wallet pass is a signed zip', res.status === 200 && res.headers.get('content-type') === 'application/vnd.apple.pkpass' && buf.subarray(0, 2).toString() === 'PK' && ['pass.json', 'manifest.json', 'signature', 'icon.png'].every((f) => buf.includes(f)));
+    check('Card back offers Add to Apple Wallet', page.includes('Add to Apple Wallet') && page.includes('/card.pkpass'));
+    delete process.env.PASS_P12_BASE64;
+    delete process.env.PASS_P12_PASSWORD;
+    delete process.env.PASS_WWDR_PEM;
+    resetWallet();
+  }
 
   // The one-line sentence that used to end up in the name slot.
   await brain('START', 'sentence-tester');

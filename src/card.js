@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { palette } from './color.js';
 import { icon } from './icons.js';
 import { START_WORD, smsHref } from './start.js';
+import { walletReady } from './wallet.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -65,7 +66,7 @@ const blobs = (pal) =>
     )
     .join('');
 
-export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_PHONE) {
+export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_PHONE, wallet = walletReady()) {
   const ev = card.event;
   const p = card.profile;
   const pal = palette(ev.theme, ev.brand);
@@ -200,6 +201,8 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
   .ic { flex: none; }
   .row .ic { font-size: 20px; }
   .brand .ic, .add .ic { font-size: 18px; }
+  .add.wallet { margin-top: 10px; }
+  .add[hidden] { display: none; }
   .row .hd { margin-left: auto; opacity: .7; font-size: 13px; }
   .row .arr { margin-left: 12px; }
   .add { margin-top: 22px; background: rgba(255,255,255,.12); color: #fff;
@@ -284,6 +287,7 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
       <span class="lb" style="margin-top:6px">ALL LINKS</span>
       <div style="margin-top:6px">${backRows || '<p style="opacity:.7">No links shared.</p>'}</div>
       <a class="add tap" href="${esc(vcfUrl)}">${icon('address-book')}Add to contacts</a>
+      ${wallet ? `<a class="add wallet tap" hidden href="${esc(cardUrl)}/card.pkpass">${icon('wallet')}Add to Apple Wallet</a>` : ''}
       ${yourTurn}
       <div class="foot">Made with <a href="/" style="color:inherit">Hello Tag</a> · <a href="/privacy" style="color:inherit">Privacy</a><br>${telemetryLine(card.telemetry)}</div>
     </section>
@@ -293,6 +297,9 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
   // iPhone Safari shows :active (the pressed look) only when a touch listener exists.
   document.addEventListener('touchstart', () => {}, { passive: true });
   const flip = document.getElementById('flip');
+  // Wallet passes open only on Apple devices.
+  const wl = document.querySelector('.wallet');
+  if (wl && /iPhone|iPad|Macintosh/.test(navigator.userAgent)) wl.hidden = false;
   function flipCard(back) {
     flip.classList.add('spun');
     flip.classList.toggle('back', back);
