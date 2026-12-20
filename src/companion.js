@@ -181,7 +181,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   <p class="lead">Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan. No app, no login.</p>
   ${sms ? `<div class="desk">
     ${button}
-    <a class="try tap" href="#try"><span>No iPhone?</span> <b>Try it in your browser →</b></a>
+    <a class="try tap" href="#try"><span>No iMessage?</span> <b>Try it in your browser →</b></a>
     ${number}
     ${consent}
   </div>` : ''}
@@ -210,7 +210,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   <div class="duo">
   <section id="try">
   <h2 class="sec">Web preview of the iMessage chat</h2>
-  <p class="lede">No iPhone? This box runs the same bot, so you can see the flow here. The real thing happens in iMessage${sms ? ', from the button' : ''}.</p>
+  <p class="lede">No iMessage? This box runs the same bot, so you can see the flow here. The real thing happens in iMessage${sms ? ', from the button' : ''}.</p>
   <div class="chat" aria-label="Web preview of the iMessage chat">
     <div class="hd"><div class="av">${icon('tag')}</div><div>Hello Tag<small>Same bot as iMessage</small></div><span class="tagp">Preview</span></div>
     <div class="log" id="log" aria-live="polite"><div class="hint" id="hint">Type ${START_WORD} to begin</div></div>
