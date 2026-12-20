@@ -71,7 +71,7 @@ table, so they survive deletion.
 - iMessage sends a reply like `Mei, designer, https://a.com, https://b.com` as separate messages:
   the text first, then each link on its own once its preview loads, sometimes seconds later.
   Messages from one person are answered one at a time, in order. Links that come alone within
-  3 minutes of a card are added to that card (no AI call; the type comes from the address), with a
+  30 seconds of a card are added to that card (no AI call; the type comes from the address), with a
   short "Your card is updated: 1 link added. Tap the card link I sent first to see it." reply. A lone comma between them is ignored.
 - Unfinished chats are kept in the database for up to 2 hours, so a restart or deploy in the middle
   of a chat doesn't lose the event.

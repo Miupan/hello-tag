@@ -35,7 +35,7 @@ export function isEventLink(msg, url) {
 // iMessage sends the links in "Mei, designer, https://a.com, https://b.com" as messages of their own,
 // sometimes seconds after the text (each waits for its preview). Links that come alone, soon after
 // a card was made, are added to that card. No AI call: the link type comes from the address.
-const LATE_LINK_MS = 3 * 60_000;
+const LATE_LINK_MS = 30_000;
 const MAX_LINKS = 5;
 const LINK_RE = /(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s,;]*)?/gi;
 
