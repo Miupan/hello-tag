@@ -261,6 +261,7 @@ try {
   check('Privacy page opens and explains deleting', privacy.status === 200 && privacyHtml.includes('DELETE MY CARDS'));
   const landing = await (await fetch(`${base}/`)).text();
   check('Home page links to terms and privacy', landing.includes('href="/terms"') && landing.includes('href="/privacy"'));
+  check('Home page tells about Wallet and 7 days', landing.includes('class="feat"') && landing.includes('Gone in 7 days') && landing.includes('class="wa"') && landing.includes('Keep</span>'));
 
   // With no name at all, it still asks, and the follow-up finishes the card.
   await brain('START', 'no-name-tester');

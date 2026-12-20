@@ -16,6 +16,7 @@ const NAMES = [
   'tag',
   'address-book',
   'wallet',
+  'shield-check',
   'message-circle',
   'link',
   'forms',

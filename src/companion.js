@@ -133,7 +133,43 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   @media (prefers-reduced-motion: reduce) { .rip::after { animation: none; } }
 
   /* Computers and tablets in landscape: two columns, no pinned bar, and a link down to the web version. */
+  /* Wallet and 7 days. Phone: two tiles above How it works. Desktop: an animated section below the demo. */
+  .feat { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 36px; }
+  .ft { border: 1px solid rgba(255,255,255,.14); padding: 14px; background: rgba(255,255,255,.04); }
+  .ft .ic { font-size: 20px; opacity: .9; }
+  .ft b { display: block; font-size: 15px; margin-top: 8px; }
+  .ft span { display: block; font-size: 13px; opacity: .65; }
+  .wa { display: none; }
+  .wa .w { display: inline-block; opacity: 0; transform: translateY(.5em); }
+  .wa.in .w { animation: waUp .6s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(var(--i) * .12s); }
+  .wa .big { font-size: 64px; line-height: 1.02; font-weight: 700; letter-spacing: -.025em; margin: 0; }
+  .wa .sub { font-size: 19px; opacity: 0; margin: 14px 0 0; max-width: 26em; }
+  .wa.in .sub { animation: waFade .6s ease .7s forwards; }
+  .wa .slot { height: 250px; position: relative; display: flex; justify-content: center; overflow: hidden; }
+  .wa .pass { position: absolute; top: 0; width: 240px; border-radius: 14px; padding: 13px 15px 15px; color: #fff; background: #1f6f5d;
+              box-shadow: 0 10px 30px rgba(0,0,0,.45); font-size: 10px; opacity: 0; transform: translateY(-200px) rotate(-4deg); }
+  .wa.in .pass { animation: waDrop 1.1s cubic-bezier(.3,.7,.2,1) 1s forwards; }
+  .wa .pass .hd { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 12px; }
+  .wa .pass .hd small { display: block; font-size: 7px; opacity: .7; font-weight: 500; letter-spacing: .08em; text-align: right; }
+  .wa .pass .lb { margin-top: 12px; font-size: 7px; letter-spacing: .08em; opacity: .75; }
+  .wa .pass .nm { font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+  .wa .pass .qr { width: 70px; height: 70px; margin: 12px auto 0; background: #fff; padding: 6px; border-radius: 4px; }
+  .wa .pass .qr i { display: block; width: 100%; height: 100%; background: conic-gradient(#000 25%, #fff 0 50%, #000 0 75%, #fff 0) 0 0 / 8px 8px; }
+  .wa .pocket { position: absolute; bottom: 0; width: 290px; height: 130px; border-radius: 18px 18px 22px 22px; z-index: 2;
+                background: linear-gradient(#1d2a27, #121a18); border: 1px solid rgba(255,255,255,.12); display: grid; place-items: center; }
+  .wa .pocket::before { content: ''; position: absolute; top: 10px; left: 16px; right: 16px; height: 1px; background: rgba(255,255,255,.12); }
+  .wa .pocket span { font-size: 12px; opacity: .6; display: flex; gap: 6px; align-items: center; }
+  @keyframes waUp { to { opacity: 1; transform: none; } }
+  @keyframes waFade { to { opacity: .75; } }
+  @keyframes waDrop { 0% { opacity: 0; transform: translateY(-200px) rotate(-4deg); } 20% { opacity: 1; } 100% { opacity: 1; transform: translateY(6px) rotate(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    .wa .w, .wa .sub { opacity: 1 !important; transform: none !important; animation: none !important; }
+    .wa .pass { opacity: 1 !important; transform: translateY(6px) !important; animation: none !important; }
+  }
+
   @media (min-width: 960px) {
+    .feat { display: none; }
+    .wa { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 72px; align-items: center; margin-top: 88px; }
     /* Let the soft background spread past the content; the page itself clips it. */
     html, body { overflow-x: hidden; }
     main { max-width: 1120px; padding: 0 40px 56px; overflow: visible; }
@@ -194,6 +230,11 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
 
   ${sms ? '' : '<p class="note">The iMessage number is not set up yet. Try it on the web below.</p>'}
 
+  <div class="feat">
+    <div class="ft">${icon('wallet')}<b>Keep it in Wallet</b><span>Add your card to Apple Wallet and show the QR anytime.</span></div>
+    <div class="ft">${icon('shield-check')}<b>Gone in 7 days</b><span>Cards delete themselves a week after you make them.</span></div>
+  </div>
+
   <h2 class="sec">How it works</h2>
   <ol class="steps">
     <li class="step"><div class="num">${icon('link')}</div><div><b>Send the event link</b><span>Any event page. Hello Tag reads what kind of event it is.</span></div></li>
@@ -222,6 +263,17 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   </section>
   </div>
 
+  <section class="wa" aria-label="Apple Wallet and 7-day cards">
+    <div>
+      <h2 class="big"><span class="w" style="--i:0">Keep</span> <span class="w" style="--i:1">it</span> <span class="w" style="--i:2">in</span> <span class="w" style="--i:3">Wallet.</span></h2>
+      <p class="sub">Add your card to Apple Wallet and show the QR anytime, even offline. It's deleted after 7 days.</p>
+    </div>
+    <div class="slot" aria-hidden="true">
+      <div class="pass"><div class="hd"><span>Hello Tag</span><span><small>EVENT</small>Web Summit</span></div><div class="lb">PRODUCT DESIGNER · ACME</div><div class="nm">Mei Tanaka</div><div class="qr"><i></i></div></div>
+      <div class="pocket"><span>${icon('wallet')} Apple Wallet</span></div>
+    </div>
+  </section>
+
   <footer><span>Built for Merry Shipmas · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></span><span>Linq iMessage · Nebius gpt-oss-120b</span></footer>
 </main>
 ${
@@ -241,6 +293,13 @@ ${
   // "Try it in your browser": scroll down and put the cursor in the message box.
   document.querySelector('.try')?.addEventListener('click', () => setTimeout(() => t.focus({ preventScroll: true }), 400));
   const err = document.getElementById('err');
+
+  // Desktop Wallet section: play once when it scrolls into view.
+  const wa = document.querySelector('.wa');
+  if (wa && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { wa.classList.add('in'); io.disconnect(); } }, { threshold: .35 });
+    io.observe(wa);
+  } else wa?.classList.add('in');
 
   // Soft glow from the point you touch, like the card page.
   document.addEventListener('pointerdown', (e) => {
