@@ -68,6 +68,9 @@ table, so they survive deletion.
   the background. See `src/linq.js` and `src/inbox.js`.
 - Replies go out through the Linq API as text, the card picture, and the card link on its own line
   so iMessage shows a preview.
+- iMessage sends a reply like `Mei, designer, https://a.com, https://b.com` as separate messages
+  (each link gets its own preview). While Hello Tag waits for an answer, messages that arrive
+  within 2.5 seconds of each other are read as one.
 - Unfinished chats are kept in the database for up to 2 hours, so a restart or deploy in the middle
   of a chat doesn't lose the event.
 - `npm run linq:subscribe` registers the webhook and saves the signing secret without printing it.

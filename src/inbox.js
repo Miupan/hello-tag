@@ -2,7 +2,7 @@
 
 import { handleMessage } from './brain.js';
 import { recordTurn } from './turns.js';
-import { recordVisit } from './store.js';
+import { recordVisit, chats } from './store.js';
 import { hashPerson, reportUser } from './privacy.js';
 import { parseInbound, sendParts, startTyping } from './linq.js';
 import { allow, perMinute, SLOW_DOWN } from './limits.js';
@@ -39,6 +39,34 @@ function firstTime(eventId) {
   return true;
 }
 
+// iMessage sends "Mei, designer, https://a.com, https://b.com" as separate messages: each link gets
+// its own preview bubble, and the text between them comes on its own. While we wait for an answer,
+// messages from one person that arrive within MERGE_MS of each other are read as one message.
+const mergeMs = () => Number(process.env.MERGE_MS ?? 2500);
+const MERGE_STEPS = new Set(['answer', 'name', 'eventName']);
+const gathering = new Map(); // person -> { texts, timer, flush }
+
+// Resolves with the joined text for the first message of a burst, or null for the ones merged into it.
+function gather(person, text) {
+  const open = gathering.get(person);
+  if (open) {
+    open.texts.push(text);
+    clearTimeout(open.timer);
+    open.timer = setTimeout(open.flush, mergeMs());
+    return Promise.resolve(null);
+  }
+  if (!MERGE_STEPS.has(chats.get(`linq:${person}`)?.step)) return Promise.resolve(text);
+  return new Promise((resolve) => {
+    const burst = { texts: [text] };
+    burst.flush = () => {
+      gathering.delete(person);
+      resolve(burst.texts.join(' ').replace(/\s+,/g, ','));
+    };
+    burst.timer = setTimeout(burst.flush, mergeMs());
+    gathering.set(person, burst);
+  });
+}
+
 // Returns quickly; the reply is sent in the background so the webhook
 // answers well inside Linq's 10 second timeout.
 export function acceptLinqEvent(payload, publicUrl) {
@@ -58,7 +86,9 @@ export function acceptLinqEvent(payload, publicUrl) {
     try {
       reportUser(person);
       startTyping(msg.chatId);
-      const out = await converse('linq', person, msg.text, publicUrl);
+      const text = await gather(person, msg.text);
+      if (text === null) return; // merged into the message before it
+      const out = await converse('linq', person, text, publicUrl);
       await deliver(msg.chatId, out, msg.eventId);
     } catch (err) {
       console.error('Linq reply failed:', err.message);

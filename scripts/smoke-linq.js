@@ -11,6 +11,7 @@ process.env.LINQ_PHONE = '+15550100000';
 process.env.HASH_SECRET = 'test-hash-secret';
 process.env.ALLOW_PRIVATE_URLS = '1';
 process.env.DATA_DIR = ':memory:';
+process.env.MERGE_MS = '300'; // split iMessage parts arrive within this window in the test
 delete process.env.MS_INGEST_KEY;
 
 const { createApp } = await import('../src/server.js');
@@ -52,7 +53,7 @@ function sign(id, ts, body) {
 }
 
 let n = 0;
-async function inbound(text, { badSig = false, eventId } = {}) {
+async function inbound(text, { badSig = false, eventId, wait = true } = {}) {
   const id = eventId ?? `evt_${++n}`;
   const body = JSON.stringify({
     api_version: 'v3',
@@ -79,7 +80,7 @@ async function inbound(text, { badSig = false, eventId } = {}) {
     },
     body,
   });
-  await Promise.all(jobs.splice(0));
+  if (wait) await Promise.all(jobs.splice(0));
   return r.status;
 }
 
@@ -116,6 +117,22 @@ try {
   check('No consecutive text parts', fin.every((m) => m.body.message.parts.every((p, i, a) => !(i && p.type === 'text' && a[i - 1].type === 'text'))));
   check('Idempotency keys set', fin.every((m) => m.body.message.idempotency_key));
   check('Whole 3-turn flow is fast', ms < 15_000, `${ms} ms`);
+
+  // iMessage splits "text, link, link" into separate messages: they are read as one answer.
+  await inbound('START');
+  await inbound(`http://127.0.0.1:${fixturePort}/e/mixer`);
+  const beforeSplit = replies().length;
+  for (const part of ['Mei Tanaka, designer at Acme, building tools for small teams,', 'https://mei.example.com', ',', 'https://github.com/meidemo']) {
+    await inbound(part, { wait: false });
+  }
+  await Promise.all(jobs.splice(0));
+  const split = replies().slice(beforeSplit);
+  const splitText = split.map((m) => m.body.message.parts.map((p) => p.value ?? p.url).join(' ')).join(' | ');
+  const cardPage = split[1]?.body.message.parts[0].value ?? '';
+  const cardHtml = cardPage.startsWith('http') ? await (await fetch(cardPage)).text() : '';
+  check('Split iMessage answer makes one card', split.length === 2 && /\/card\.png$/.test(split[0]?.body.message.parts[1]?.url ?? ''), splitText.slice(0, 200));
+  check('No part of the split answer is read as a new event', !/Got it:/.test(splitText));
+  check('Both split links end up on the card', cardHtml.includes('mei.example.com') && cardHtml.includes('github.com/meidemo'));
 
   // Duplicate delivery is ignored.
   const count = replies().length;
