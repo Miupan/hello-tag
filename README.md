@@ -1,6 +1,6 @@
 # Hello Tag
 
-**A profile card for every event, by text.**
+**A profile card for each event, by text.**
 
 Send an event link in iMessage. Hello Tag reads the event, asks one question, and sends back a
 profile card made for that event: your role, what you're working on, the right links, and a QR

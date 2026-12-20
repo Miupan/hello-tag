@@ -11,7 +11,7 @@ function page(title, body) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Hello Tag</title>
-<meta name="description" content="${title} for Hello Tag, a profile card for every event, by text.">
+<meta name="description" content="${title} for Hello Tag, a profile card for each event, by text.">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #07120f; color: #f5f5f7; line-height: 1.6;

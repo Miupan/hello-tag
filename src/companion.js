@@ -9,7 +9,7 @@ const esc = (s) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 
-const TITLE = 'Hello Tag: a profile card for every event, by text';
+const TITLE = 'Hello Tag: a profile card for each event, by text';
 const DESCRIPTION =
   "Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan.";
 
@@ -207,7 +207,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
 
   <section class="hero">
   <div class="copy">
-  <h1>A profile card for every event, by text.</h1>
+  <h1>A profile card for each event, by text.</h1>
   <p class="lead">Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan. No app, no login.</p>
   ${sms ? `<div class="desk">
     ${button}

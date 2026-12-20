@@ -163,7 +163,7 @@ try {
   const html = await home.text();
   check('Companion page is 200', home.status === 200);
   check('One-tap START button with the send-as-is note', html.includes('href="sms:+15550100000?&amp;body=START%20(send%20as%20is%2C%20no%20need%20to%20edit)"') && html.includes('Text START on iMessage'));
-  check('Page says what Hello Tag makes', html.includes('A profile card for every event, by text.'));
+  check('Page says what Hello Tag makes', html.includes('A profile card for each event, by text.'));
   check('Number is shown for people on a computer', html.includes('or text START to <span>+1 (555) 010-0000</span>'));
   check('Texting START means agreeing to the terms', html.includes('By texting START, you agree to our <a href="/terms">Terms</a>'));
   check('Wide screens link down to the web version', html.includes('<a class="try tap" href="#try">') && html.includes('<section id="try">'));
