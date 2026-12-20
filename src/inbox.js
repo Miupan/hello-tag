@@ -42,7 +42,7 @@ function firstTime(eventId) {
 // iMessage sends "Mei, designer, https://a.com, https://b.com" as separate messages: each link gets
 // its own preview bubble, and the text between them comes on its own. While we wait for an answer,
 // messages from one person that arrive within MERGE_MS of each other are read as one message.
-const mergeMs = () => Number(process.env.MERGE_MS ?? 1000);
+const mergeMs = () => Number(process.env.MERGE_MS ?? 1500);
 const MERGE_STEPS = new Set(['answer', 'name', 'eventName']);
 const gathering = new Map(); // person -> { texts, timer, flush }
 
