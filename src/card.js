@@ -3,6 +3,7 @@
 import QRCode from 'qrcode';
 import { palette } from './color.js';
 import { icon } from './icons.js';
+import { START_WORD, smsHref } from './start.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -64,7 +65,7 @@ const blobs = (pal) =>
     )
     .join('');
 
-export async function renderCardPage(card, publicUrl) {
+export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_PHONE) {
   const ev = card.event;
   const p = card.profile;
   const pal = palette(ev.theme, ev.brand);
@@ -79,19 +80,32 @@ export async function renderCardPage(card, publicUrl) {
   const rest = p.links.slice(1);
 
   const vcfUrl = `${cardUrl}/contact.vcf`;
+  const sms = smsHref(phone);
+
+  // For people who scanned this card: invite them to make their own.
+  const yourTurn = `<div class="yt">
+        <h2>Want a card like this?</h2>
+        <p>Make one for your next event, by text.</p>
+        ${sms
+          ? `<a class="go tap" href="${esc(sms)}">${icon('message-circle')} Text ${START_WORD} on iMessage</a>
+        <a class="web" href="/#try">or try it in your browser</a>`
+          : `<a class="go tap" href="/">Make your card</a>`}
+      </div>`;
 
   const mainRow = main
     ? `<a class="main x tap" style="--d:.32s" href="${esc(main.url)}" target="_blank" rel="noopener noreferrer">
         <span class="mi">${icon(ICON[main.type])}<span class="vl">${esc(VERB[main.type])}</span></span><span class="arr" aria-hidden="true">↗</span></a>`
     : '';
 
-  // Secondary links, then "Add to contacts", as round icon buttons.
-  const restIcons = `<div class="icons x" style="--d:.4s">${rest
-    .map(
-      (l) =>
-        `<a class="tap" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(LABEL[l.type])}">${icon(ICON[l.type])}</a>`,
-    )
-    .join('')}<a class="tap" href="${esc(vcfUrl)}" aria-label="Add to contacts">${icon('address-book')}</a></div>`;
+  // Secondary links as round icon buttons. "Add to contacts" lives on the back.
+  const restIcons = rest.length
+    ? `<div class="icons x" style="--d:.4s">${rest
+        .map(
+          (l) =>
+            `<a class="tap" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(LABEL[l.type])}">${icon(ICON[l.type])}</a>`,
+        )
+        .join('')}</div>`
+    : '';
 
   const backRows = p.links
     .map(
@@ -124,6 +138,13 @@ export async function renderCardPage(card, publicUrl) {
   .inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d;
            transition: transform .7s cubic-bezier(.3,.7,.2,1); }
   .flip.back .inner { transform: rotateY(180deg); }
+  /* One full turn when the page opens, so people see there is a back. Stops once they flip it themselves. */
+  .inner { animation: spin 1.1s .35s cubic-bezier(.5,0,.25,1); }
+  .flip.spun .inner { animation: none; }
+  @keyframes spin { from { transform: rotateY(0); } to { transform: rotateY(360deg); } }
+  /* Sideways swipes flip the card; up and down still scroll. */
+  .flip { touch-action: pan-y; }
+  .flip a { -webkit-user-drag: none; }
   .face { position: absolute; inset: 0; border-radius: 0; overflow: hidden; isolation: isolate;
           backface-visibility: hidden; -webkit-backface-visibility: hidden; background: ${pal.bg};
           padding: 20px 20px 18px; display: flex; flex-direction: column; }
@@ -212,11 +233,20 @@ export async function renderCardPage(card, publicUrl) {
     55%  { opacity: .85; }
     100% { transform: translate(-50%, -50%) scale(1.25); opacity: 0; }
   }
-  .foot { margin-top: auto; font: 11px/1.6 ui-monospace, SFMono-Regular, monospace; opacity: .6; }
+  .foot { margin-top: 14px; font: 11px/1.6 ui-monospace, SFMono-Regular, monospace; opacity: .6; }
+  .yt { margin-top: auto; padding-top: 18px; border-top: .5px solid rgba(255,255,255,.3); }
+  .yt h2 { font-size: 24px; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+  .yt p { margin: 6px 0 14px; font-size: 14px; opacity: .8; }
+  .yt .go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
+            background: #fff; color: #000; font-weight: 600; font-size: 15px; }
+  .yt .go .ic { font-size: 18px; }
+  .yt .go.tap::after { background: radial-gradient(circle, rgba(0,0,0,.16), rgba(0,0,0,.08) 40%, transparent 70%); }
+  .yt .web { display: block; text-align: center; font-size: 13px; opacity: .75; margin-top: 10px;
+             text-decoration: underline; text-underline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
     .bl { animation: none; }
     .x { animation-duration: .01s; animation-delay: 0s; }
-    .inner { transition: none; }
+    .inner { transition: none; animation: none; }
     .rip::after { animation: none; }
   }
 </style>
@@ -244,7 +274,7 @@ export async function renderCardPage(card, publicUrl) {
       ${mainRow}
       ${restIcons}
       <div class="qrbox x" style="--d:.48s" role="img" aria-label="QR code for this card">${qrSvg}</div>
-      <div class="scan x" style="--d:.5s">Scan to connect</div>
+      <div class="scan x" style="--d:.5s">Scan to save my card</div>
       <button class="info tap" type="button" aria-label="Show all links and details" onclick="flipCard(true)"><span>i</span></button>
     </section>
     <section class="face b" aria-label="All links">
@@ -253,14 +283,39 @@ export async function renderCardPage(card, publicUrl) {
       <span class="lb" style="margin-top:6px">ALL LINKS</span>
       <div style="margin-top:6px">${backRows || '<p style="opacity:.7">No links shared.</p>'}</div>
       <a class="add tap" href="${esc(vcfUrl)}">${icon('address-book')}Add to contacts</a>
+      ${yourTurn}
       <div class="foot">Made with <a href="/" style="color:inherit">Hello Tag</a> · <a href="/privacy" style="color:inherit">Privacy</a><br>${telemetryLine(card.telemetry)}</div>
     </section>
   </div>
 </main>
 <script>
+  const flip = document.getElementById('flip');
   function flipCard(back) {
-    document.getElementById('flip').classList.toggle('back', back);
+    flip.classList.add('spun');
+    flip.classList.toggle('back', back);
   }
+  // Swipe left or right to turn the card over.
+  let sx = null, sy = 0, swiped = false;
+  flip.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    sx = e.clientX; sy = e.clientY; swiped = false;
+  });
+  flip.addEventListener('pointerup', (e) => {
+    if (sx === null) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      swiped = true;
+      flipCard(!flip.classList.contains('back'));
+    }
+  });
+  flip.addEventListener('pointercancel', () => { sx = null; });
+  // Dragging a link would cancel the swipe, so links can't be dragged off the card.
+  flip.addEventListener('dragstart', (e) => e.preventDefault());
+  // A swipe that starts on a link turns the card without opening the link.
+  flip.addEventListener('click', (e) => {
+    if (swiped) { e.preventDefault(); e.stopPropagation(); swiped = false; }
+  }, true);
   // Soft light that grows from where the finger touched (center for keyboard).
   document.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.tap');

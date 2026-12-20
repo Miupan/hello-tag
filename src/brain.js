@@ -75,8 +75,7 @@ function startAnswer(senderKey, event) {
 // What the landing page's button puts in the message box. The note tells people
 // they can send it as it is; the bot treats the whole text as a fresh start.
 // START is the keyword the Linq challenge asks for; HELLO also works, as do the button texts.
-export const START_WORD = 'START';
-export const START_TEXT = `${START_WORD} (send as is, no need to edit)`;
+export { START_WORD, START_TEXT } from './start.js';
 const squash = (s) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const STARTERS = new Set(['hello', 'start', 'hello send as is no need to edit', 'start send as is no need to edit']);
 const isStart = (msg) => STARTERS.has(squash(msg));

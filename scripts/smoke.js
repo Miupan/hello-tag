@@ -131,6 +131,9 @@ try {
   check('Card page is 200', page.status === 200);
   check('Card page asks search engines not to index it', html.includes('<meta name="robots" content="noindex, nofollow">'));
   check('Card back links to the privacy policy', html.includes('href="/privacy"'));
+  check('Card back invites viewers to make their own', html.includes('Want a card like this?') && html.includes('href="/#try"'));
+  check('Card front has no contacts icon and says Scan to save my card', !/class="icons[^]*?aria-label="Add to contacts"/.test(html.split('class="face b"')[0]) && html.includes('Scan to save my card'));
+  check('Card spins once and can be swiped', html.includes('@keyframes spin') && html.includes('touch-action: pan-y') && html.includes("addEventListener('pointerup'"));
   check('Front shows name, work and event',
     html.includes('Aki Demo') && html.includes('Building tiny iMessage tools') && html.includes('AI Startup Mixer'));
   check('Front has main link and QR', html.includes('Connect on LinkedIn') && html.includes('<svg'));

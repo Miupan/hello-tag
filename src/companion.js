@@ -1,7 +1,7 @@
 // Public companion page: one-tap iMessage button, web tester for judges
 // without an iPhone, and a live redacted mirror of the last 5 turns.
 
-import { START_TEXT, START_WORD } from './brain.js';
+import { START_WORD, smsHref } from './start.js';
 import { icon } from './icons.js';
 
 const esc = (s) =>
@@ -25,7 +25,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
     ? `<script src="https://app.merryshipmas.com/u.js" data-project="${msProjectId}" async></script>`
     : '';
   const e164 = /^\+[1-9]\d{6,14}$/.test(phone ?? '') ? phone : null;
-  const sms = e164 ? `sms:${e164}?&body=${encodeURIComponent(START_TEXT)}` : null;
+  const sms = smsHref(e164);
   const number = e164 ? `<p class="note num">or text ${START_WORD} to <span>${esc(prettyPhone(e164))}</span></p>` : '';
   const consent = `<p class="note legal">By texting ${START_WORD}, you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>`;
   const button = sms ? `<a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text ${START_WORD} on iMessage</a>` : '';
