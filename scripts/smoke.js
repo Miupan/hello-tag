@@ -165,11 +165,24 @@ try {
     'Name is Test Demo, working on AI Field, LinkedIn and X handles are @testest',
     'sentence-tester',
   );
-  check('Sentence is not used as a name', !s1.card && /What name should go on your tag/.test(s1.replies?.[0] ?? ''),
-    s1.replies?.[0]);
-  const s2 = await brain('Test Demo', 'sentence-tester');
-  check('Name follow-up makes the card', s2.card?.profile.name === 'Test Demo', s2.card?.profile.name);
-  check('Earlier handle is kept after the follow-up', s2.card?.profile.links.some((l) => l.url === 'https://x.com/testest'));
+  check('Sentence is not used as a name, only the name in it', s1.card?.profile.name === 'Test Demo', s1.card?.profile.name ?? s1.replies?.[0]);
+  check('Handle in the sentence is kept', s1.card?.profile.links.some((l) => l.url === 'https://x.com/testest'));
+
+  // Review fix: "Tester, building ..." used to make the bot ask for the name again.
+  await brain('START', 'first-field-tester');
+  await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'first-field-tester');
+  const ff = await brain('Tester, building a hackathon project, github.com/tester', 'first-field-tester');
+  check('First part of the answer is taken as the name', ff.card?.profile.name === 'Tester', ff.card?.profile.name ?? ff.replies?.[0]);
+  check('No second question for the name', !/What name should go/.test(ff.replies?.join(' ') ?? ''));
+
+  // With no name at all, it still asks, and the follow-up finishes the card.
+  await brain('START', 'no-name-tester');
+  await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'no-name-tester');
+  const nn = await brain('github.com/nonametester, X @nonametester', 'no-name-tester');
+  check('A message with only links asks for the name', !nn.card && /What name should go on your tag/.test(nn.replies?.[0] ?? ''), nn.replies?.[0]);
+  const nn2 = await brain('Test Demo', 'no-name-tester');
+  check('Name follow-up makes the card', nn2.card?.profile.name === 'Test Demo', nn2.card?.profile.name);
+  check('Earlier handle is kept after the follow-up', nn2.card?.profile.links.some((l) => l.url === 'https://x.com/nonametester'));
 
   // A site that refuses us: ask for the event's name and carry on.
   await brain('START', 'blocked-tester');

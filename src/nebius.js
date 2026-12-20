@@ -154,6 +154,8 @@ Reply with JSON only, no prose:
  "excluded": string[]}
 Rules:
 - Copy the person's own words. Never invent or embellish.
+- "name" is what they call themselves. We asked for it first, so it is usually the first
+  comma-separated part, even if it is a nickname or a word like "Tester".
 ${ROLE_RULE[kind] ?? ROLE_RULE.social}
 - "current" is what they are working on, max 100 characters. Never repeat the role there.
 - For links, copy the URL or handle exactly as written, or null if absent.

@@ -87,6 +87,9 @@ export function renderCompanion({ phone, publicUrl = '' }) {
               font-size: 14px; font-weight: 600; }
   .chat .av { width: 28px; height: 28px; display: grid; place-items: center; background: #fff; color: #000; font-size: 16px; }
   .chat .hd small { display: block; font-weight: 400; opacity: .55; font-size: 12px; }
+  .chat .hd .tagp { margin-left: auto; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600;
+                    padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); opacity: .8; }
+  .lede { font-size: 14px; opacity: .7; margin: -4px 0 14px; }
   .log { padding: 14px; display: flex; flex-direction: column; gap: 6px; min-height: 150px; max-height: 460px; overflow-y: auto; }
   .log > * { flex: none; }
   .hint { align-self: center; font-size: 12px; opacity: .45; margin: auto 0; }
@@ -146,9 +149,10 @@ export function renderCompanion({ phone, publicUrl = '' }) {
     <li class="step"><div class="num">${icon('qrcode')}</div><div><b>Share your card</b><span>Show it to the people you meet. One scan and you're connected.</span></div></li>
   </ol>
 
-  <h2 class="sec">Try it on the web</h2>
-  <div class="chat">
-    <div class="hd"><div class="av">${icon('tag')}</div><div>Hello Tag<small>Same bot as iMessage</small></div></div>
+  <h2 class="sec">Web preview of the iMessage chat</h2>
+  <p class="lede">No phone handy? This box runs the same bot, so you can see the flow here. The real thing happens in iMessage${sms ? ', from the button below' : ''}.</p>
+  <div class="chat" aria-label="Web preview of the iMessage chat">
+    <div class="hd"><div class="av">${icon('tag')}</div><div>Hello Tag<small>Same bot as iMessage</small></div><span class="tagp">Preview</span></div>
     <div class="log" id="log" aria-live="polite"><div class="hint" id="hint">Type START to begin</div></div>
     <p class="err" id="err"></p>
     <form id="f">

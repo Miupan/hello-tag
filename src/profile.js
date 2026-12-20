@@ -65,7 +65,23 @@ function fallbackParse(message, asked) {
     .split(/\n|;/)
     .map((l) => l.replace(/\s+/g, ' ').replace(/^[\s,.-]+|[\s,.-]+$/g, ''))
     .filter(Boolean);
-  return { name: lines[0] ?? null, current: lines.slice(1).join(', ') || null, links, excluded };
+  const [, ...more] = lines.join(', ').split(/\s*,\s*/);
+  return { name: firstField(lines.join(', ')), current: more.join(', ') || null, links, excluded };
+}
+
+// We ask for the name first, so the first comma-separated part is the name.
+// Used when the model leaves the name out, so we don't ask for it again.
+export function firstField(message) {
+  const fields = String(message ?? '')
+    .split(/[,\n;]/)
+    .map((f) => f.replace(/^[\s"'-]+|[\s"'.!-]+$/g, ''))
+    .filter((f) => f && !/^(?:hi|hello|hey|yo|hiya)(?: there)?$/i.test(f))
+    // Leftovers once links are taken out ("X", "LinkedIn and"), never a name.
+    .filter((f) => !/^(?:(?:and|or|on|my|x|twitter|linkedin|instagram|insta|ig|github|website|site|handles?|is|are)\b\s*)+$/i.test(f));
+  const first = fields[0] ?? '';
+  if (!looksLikeName(first) || /\.[a-z]{2,}(\/|$)/i.test(first) || /\d{3}/.test(first)) return null;
+  // "Hi", "my name is Aki" -> "Aki"
+  return first.replace(/^(?:hi|hello|hey)[\s!]+/i, '').replace(/^(?:i'?m|i am|my name is|my name's|name is|name:|this is)\s*/i, '').trim() || null;
 }
 
 // A name is short. A sentence in the name slot means we misread the answer,
@@ -125,10 +141,15 @@ export async function parseProfile(message, asked, kind = 'work') {
   const main = asked.find((f) => links[f]) ?? given[0] ?? null;
   const order = main ? [main, ...given.filter((f) => f !== main)] : given;
 
+  const name = looksLikeName(raw.name) ? String(raw.name).trim() : firstField(message);
+  let role = kind !== 'social' && looksLikeRole(raw.role) ? String(raw.role).trim() : null;
+  // The model sometimes files a one-word name as the role.
+  if (role && name && role.toLowerCase() === name.toLowerCase()) role = null;
+
   return {
     profile: {
-      name: looksLikeName(raw.name) ? String(raw.name).trim() : null,
-      role: kind !== 'social' && looksLikeRole(raw.role) ? String(raw.role).trim() : null,
+      name,
+      role,
       current: String(raw.current || '').trim().slice(0, 140) || null,
       links: order.slice(0, 5).map((type) => ({ type, url: links[type] })),
       main,

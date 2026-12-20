@@ -136,6 +136,7 @@ try {
   check('Companion page is 200', home.status === 200);
   check('One-tap START button', html.includes('href="sms:+15550100000?&amp;body=START"'));
   check('Page says what Hello Tag makes', html.includes('A profile card for every event, by text.'));
+  check('Web chat is labelled as a preview of iMessage', html.includes('Web preview of the iMessage chat') && html.includes('>Preview</span>'));
   const demo = await fetch(`${base}/assets/demo-screen.jpg`);
   check('Demo card picture loads', demo.status === 200 && demo.headers.get('content-type') === 'image/jpeg');
   check('SSRF guard blocks localhost without the test flag', await (async () => {
