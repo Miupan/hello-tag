@@ -213,6 +213,25 @@ try {
   check('and says to slow down', /sending messages quickly/.test(((await last.json()).replies ?? [])[0] ?? ''));
   process.env.RATE_LIMIT_PER_MIN = '1000';
 
+  // The owner's numbers page.
+  const adminUrl = `${base}/admin`;
+  const basic = (pw) => ({ Authorization: 'Basic ' + Buffer.from('owner:' + pw).toString('base64') });
+  delete process.env.ADMIN_PASSWORD;
+  check('Numbers page is hidden without a password set', (await fetch(adminUrl)).status === 404);
+  process.env.ADMIN_PASSWORD = 'test-only-password';
+  const noAuth = await fetch(adminUrl);
+  check('Numbers page asks for the password', noAuth.status === 401 && /Basic/.test(noAuth.headers.get('www-authenticate') ?? ''));
+  check('Wrong password is refused', (await fetch(adminUrl, { headers: basic('nope') })).status === 401);
+  const adminRes = await fetch(adminUrl, { headers: basic('test-only-password') });
+  const adminHtml = await adminRes.text();
+  const allTime = Number(adminHtml.match(/People, all time<\/div><div class="big">(\d+)/)?.[1] ?? 0);
+  const cardsMade = Number(adminHtml.match(/Cards made<\/div><div class="big">(\d+)/)?.[1] ?? 0);
+  check('Numbers page opens with the password', adminRes.status === 200 && adminRes.headers.get('cache-control') === 'no-store');
+  check('It counts the people who talked to the bot', allTime >= 3, `${allTime} people`);
+  check('It counts the cards made', cardsMade >= 1, `${cardsMade} cards`);
+  check('It shows no phone numbers or messages', !/\+1555|Aki Demo|START/.test(adminHtml));
+  delete process.env.ADMIN_PASSWORD;
+
   // A brand-new process (like a restarted server) can still read the card.
   const fromDisk = execFileSync(process.execPath, [
     '--no-warnings',

@@ -62,7 +62,8 @@ so it is ready when Linq fetches it. If Chromium can't start, the bare QR code i
   is told to ignore instructions inside the page. Everything shown on a card is HTML-escaped.
 - **Rate limits:** 10 messages a minute per sender, browser and network address
   (`RATE_LIMIT_PER_MIN`); 300 Nebius calls an hour for the whole app (`NEBIUS_HOURLY_LIMIT`).
-- **Privacy:** phone numbers are HMAC-hashed before anything else sees them. The public mirror of
+- **Privacy:** phone numbers are HMAC-hashed before anything else sees them. The owner's numbers
+  page counts people by that hashed id only, behind a password. The public mirror of
   the last 5 turns (`GET /api/turns`) hides phone numbers and emails.
 
 ## Run locally
@@ -93,6 +94,7 @@ npm test                        # fictional data only, no keys needed
 | `POST /webhooks/linq` | Linq webhook (signed) |
 | `POST /api/brain` | Web tester, same bot as iMessage |
 | `GET /api/turns` | Last 5 turns, redacted |
+| `GET /admin` | Owner's numbers: people and cards per day (off unless `ADMIN_PASSWORD` is set) |
 | `GET /api/health` | Health check (`?deep=1` also checks the Nebius key and model) |
 | `GET /p/:id` | Card page |
 | `GET /p/:id/card.png` | Card picture sent in the chat |

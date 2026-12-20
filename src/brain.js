@@ -129,6 +129,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
 
     const card = createCard({
       profile,
+      channel: senderKey.split(':')[0],
       event: session.event,
       telemetry: [session.event.telemetry, ...session.telemetry].filter(Boolean),
     });

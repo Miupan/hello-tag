@@ -5,6 +5,7 @@ import { cardImage } from './cardimage.js';
 import { getCard } from './store.js';
 import { renderCardPage, renderVCard } from './card.js';
 import { renderCompanion } from './companion.js';
+import { adminEnabled, adminAuthorized, renderAdmin } from './admin.js';
 import { converseWeb, acceptLinqEvent } from './inbox.js';
 import { verifyWebhook } from './linq.js';
 import { recentTurns } from './turns.js';
@@ -115,6 +116,17 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
 
       if (req.method === 'GET' && path === '/') {
         return send(res, 200, 'text/html; charset=utf-8', renderCompanion({ phone: process.env.LINQ_PHONE, publicUrl: publicUrl() }));
+      }
+
+      // The owner's numbers. Hidden unless ADMIN_PASSWORD is set; wrong guesses are rate-limited.
+      if (req.method === 'GET' && path === '/admin') {
+        if (!adminEnabled()) return send(res, 404, 'text/plain', 'Not found');
+        const noStore = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
+        if (!adminAuthorized(req)) {
+          if (!allow(`admin:${clientAddress(req)}`, 10, 60_000)) return send(res, 429, 'text/plain', 'Too many tries. Wait a minute.', noStore);
+          return send(res, 401, 'text/plain', 'Password needed', { ...noStore, 'WWW-Authenticate': 'Basic realm="Hello Tag numbers", charset="UTF-8"' });
+        }
+        return send(res, 200, 'text/html; charset=utf-8', renderAdmin(), noStore);
       }
 
       // The one picture on the landing page: a demo card with made-up details.

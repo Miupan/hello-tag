@@ -2,12 +2,18 @@
 
 import { handleMessage } from './brain.js';
 import { recordTurn } from './turns.js';
+import { recordVisit } from './store.js';
 import { hashPerson, reportUser } from './privacy.js';
 import { parseInbound, sendParts, startTyping } from './linq.js';
 import { allow, perMinute, SLOW_DOWN } from './limits.js';
 
 async function converse(channel, person, text, publicUrl) {
   const started = performance.now();
+  try {
+    recordVisit(person, channel);
+  } catch (err) {
+    console.error('Counting visit failed:', err.message);
+  }
   const out = await handleMessage(`${channel}:${person}`, text, publicUrl);
   recordTurn({
     channel,
