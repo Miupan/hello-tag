@@ -2,6 +2,7 @@
 // without an iPhone, and a live redacted mirror of the last 5 turns.
 
 import { START_TEXT, START_WORD } from './brain.js';
+import QRCode from 'qrcode';
 import { icon } from './icons.js';
 
 const esc = (s) =>
@@ -13,6 +14,21 @@ const TITLE = 'Hello Tag: a profile card for every event, by text';
 const DESCRIPTION =
   "Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan.";
 
+// "+16502898097" -> "+1 (650) 289-8097"; other countries stay as they are.
+function prettyPhone(e164) {
+  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
+  return m ? `+1 (${m[1]}) ${m[2]}-${m[3]}` : e164;
+}
+
+// QR code of the sms: link as inline SVG, for people reading on a computer.
+function qrSvg(text) {
+  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
+  const n = modules.size;
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (modules.get(y, x)) d += `M${x + 2} ${y + 2}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 4} ${n + 4}" role="img" aria-label="QR code that opens Messages with ${START_WORD}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+}
+
 export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   // Merry Shipmas counts page visits with its /u.js snippet (a random browser id, nothing else).
   const visitCounter = /^[\w-]{1,80}$/.test(msProjectId ?? '')
@@ -20,6 +36,9 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
     : '';
   const e164 = /^\+[1-9]\d{6,14}$/.test(phone ?? '') ? phone : null;
   const sms = e164 ? `sms:${e164}?&body=${encodeURIComponent(START_TEXT)}` : null;
+  const number = e164 ? `<p class="note num">or text ${START_WORD} to <span>${esc(prettyPhone(e164))}</span></p>` : '';
+  const consent = `<p class="note legal">By texting ${START_WORD}, you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>`;
+  const button = sms ? `<a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text ${START_WORD} on iMessage</a>` : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -74,10 +93,15 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
           padding: 28px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
           background: linear-gradient(to top, rgba(7,18,15,.96) 55%, rgba(7,18,15,0)); transition: opacity .2s, transform .2s; }
   .dock > * { max-width: 520px; margin: 0 auto; pointer-events: auto; }
-  .dock .note { margin-top: 8px; pointer-events: none; }
+  .dock .note { margin-top: 8px; }
+  .dock .note + .note { margin-top: 2px; }
+  .note.num span { opacity: 1; font-weight: 600; user-select: all; -webkit-user-select: all; }
+  .note.legal { font-size: 11.5px; }
+  .note a { color: inherit; }
+  .desk { display: none; }
   .dock.away { opacity: 0; transform: translateY(12px); }
   .dock.away > * { pointer-events: none; }
-  main.docked { padding-bottom: 140px; }
+  main.docked { padding-bottom: 170px; }
 
   .sec { font-size: 12px; letter-spacing: .1em; opacity: .55; font-weight: 500; margin: 44px 0 14px; text-transform: uppercase; }
   .steps { margin: 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,.14); }
@@ -122,6 +146,33 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
            display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   footer a { color: inherit; }
   @media (prefers-reduced-motion: reduce) { .rip::after { animation: none; } }
+
+  /* Computers and tablets in landscape: two columns, no pinned bar, and a QR code to open Messages on a phone. */
+  @media (min-width: 960px) {
+    /* Let the soft background spread past the content; the page itself clips it. */
+    html, body { overflow-x: hidden; }
+    main { max-width: 1120px; padding: 0 40px 56px; overflow: visible; }
+    main.docked { padding-bottom: 56px; }
+    .dock { display: none; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 72px; align-items: center; margin-top: 40px; }
+    h1 { font-size: 60px; margin-top: 0; }
+    .lead { font-size: 19px; max-width: 34em; }
+    .stage { margin: 0; }
+    .iphone { width: 300px; padding: 11px; border-radius: 56px; }
+    .iphone .screen { border-radius: 45px; }
+    .iphone .island { top: 23px; width: 88px; height: 26px; border-radius: 14px; }
+    .desk { display: block; margin-top: 32px; max-width: 460px; }
+    .desk .cta { max-width: 360px; }
+    .desk .note { text-align: left; }
+    .scan { display: flex; gap: 16px; align-items: center; margin-top: 18px; padding: 14px; border: 1px solid rgba(255,255,255,.14); }
+    .scan svg { width: 104px; height: 104px; flex: none; }
+    .scan p { margin: 0; font-size: 14px; opacity: .75; }
+    .scan b { display: block; opacity: 1; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 0; gap: 16px; }
+    .step { grid-template-columns: 1fr; border: 1px solid rgba(255,255,255,.14); padding: 18px; }
+    .duo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+    .log { min-height: 320px; }
+  }
 </style>
 </head>
 <body>
@@ -133,8 +184,17 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
 
   <div class="top"><div class="brand">${icon('tag')} Hello Tag</div><div class="pill">iMessage · no app</div></div>
 
+  <section class="hero">
+  <div class="copy">
   <h1>A profile card for every event, by text.</h1>
   <p class="lead">Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan. No app, no login.</p>
+  ${sms ? `<div class="desk">
+    ${button}
+    <div class="scan">${qrSvg(sms)}<p><b>On a computer?</b> Scan with your iPhone camera. Messages opens with ${START_WORD} ready to send.</p></div>
+    ${number}
+    ${consent}
+  </div>` : ''}
+  </div>
 
   <div class="stage" aria-hidden="true">
     <div class="iphone">
@@ -145,6 +205,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
       <div class="island"></div>
     </div>
   </div>
+  </section>
 
   ${sms ? '' : '<p class="note">The iMessage number is not set up yet. Try it on the web below.</p>'}
 
@@ -155,8 +216,10 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
     <li class="step"><div class="num">${icon('qrcode')}</div><div><b>Share your card</b><span>Show it to the people you meet. One scan and you're connected.</span></div></li>
   </ol>
 
+  <div class="duo">
+  <section>
   <h2 class="sec">Web preview of the iMessage chat</h2>
-  <p class="lede">No phone handy? This box runs the same bot, so you can see the flow here. The real thing happens in iMessage${sms ? ', from the button below' : ''}.</p>
+  <p class="lede">No phone handy? This box runs the same bot, so you can see the flow here. The real thing happens in iMessage${sms ? ', from the button' : ''}.</p>
   <div class="chat" aria-label="Web preview of the iMessage chat">
     <div class="hd"><div class="av">${icon('tag')}</div><div>Hello Tag<small>Same bot as iMessage</small></div><span class="tagp">Preview</span></div>
     <div class="log" id="log" aria-live="polite"><div class="hint" id="hint">Type ${START_WORD} to begin</div></div>
@@ -167,16 +230,21 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
     </form>
   </div>
 
+  </section>
+  <section>
   <h2 class="sec">Live conversations · last 5, redacted</h2>
   <div class="turns" id="turns"><p class="empty">No conversations yet.</p></div>
+  </section>
+  </div>
 
   <footer><span>Built for Merry Shipmas · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></span><span>Linq iMessage · Nebius gpt-oss-120b</span></footer>
 </main>
 ${
   sms
     ? `<div class="dock" id="dock">
-  <a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text ${START_WORD} on iMessage</a>
-  <p class="note">Opens Messages with ${START_WORD} ready to send.</p>
+  ${button}
+  ${number}
+  ${consent}
 </div>`
     : ''
 }
