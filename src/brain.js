@@ -7,6 +7,7 @@
 import { findUrl, readEvent, describeEvent } from './event.js';
 import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
 import { BUTTON_LABELS } from './fields.js';
+import { warmCardImage } from './cardimage.js';
 import { createCard } from './store.js';
 
 const sessions = new Map(); // senderKey -> { step: 'answer' | 'name', event, telemetry, partial? }
@@ -125,6 +126,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
       telemetry: [session.event.telemetry, ...session.telemetry].filter(Boolean),
     });
     sessions.delete(senderKey);
+    warmCardImage(card, publicUrl);
     const cardUrl = `${publicUrl}/p/${card.id}`;
     return {
       replies: ['Done! Here is your card. Show its QR at the event.', cardUrl],

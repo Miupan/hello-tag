@@ -15,7 +15,6 @@ const NAMES = [
   'world',
   'tag',
   'address-book',
-  'arrow-up-right',
 ];
 
 const cache = Object.fromEntries(
@@ -31,13 +30,3 @@ const cache = Object.fromEntries(
 );
 
 export const icon = (name) => cache[name] ?? '';
-
-// The same icon as an <img> source for the card image, drawn in `color`.
-export function iconDataUri(name, color = '#ffffff', size = 48) {
-  const svg = (cache[name] ?? '')
-    .replace(/width="1em"/, `width="${size}"`)
-    .replace(/height="1em"/, `height="${size}"`)
-    .replace(/ class="[^"]*"| aria-hidden="true"| focusable="false"/g, '')
-    .replace(/currentColor/g, color);
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
-}

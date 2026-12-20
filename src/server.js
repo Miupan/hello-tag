@@ -90,9 +90,16 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
           return send(res, 200, 'image/png', png);
         }
         if (m[2] === '/card.png') {
-          return send(res, 200, 'image/png', await cardImage(card, publicUrl()), {
-            'Cache-Control': 'public, max-age=86400',
-          });
+          try {
+            return send(res, 200, 'image/png', await cardImage(card, publicUrl()), {
+              'Cache-Control': 'public, max-age=86400',
+            });
+          } catch (err) {
+            // If the browser can't start, still send something scannable.
+            console.error('[card image]', err.message);
+            const png = await QRCode.toBuffer(`${publicUrl()}/p/${card.id}`, { width: 480, margin: 2 });
+            return send(res, 200, 'image/png', png, { 'Cache-Control': 'no-store' });
+          }
         }
         if (m[2] === '/contact.vcf') {
           const safe = card.profile.name.replace(/[^\w.-]+/g, '-').slice(0, 40) || 'contact';

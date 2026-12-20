@@ -222,7 +222,7 @@ try {
   const img = await fetch(r3.media?.[0]);
   const png = Buffer.from(await img.arrayBuffer());
   check('Card image is a PNG', img.status === 200 && png.subarray(0, 8).equals(PNG_SIG), `${png.length} bytes`);
-  check('Card image is 800 x 1400', png.readUInt32BE(16) === 800 && png.readUInt32BE(20) === 1400,
+  check('Card image is 738 x 1400 (iPhone width, 2x)', png.readUInt32BE(16) === 738 && png.readUInt32BE(20) === 1400,
     `${png.readUInt32BE(16)} x ${png.readUInt32BE(20)}`);
   check('Link preview uses the card image', html.includes(`/p/${card.id}/card.png`));
   const qr = await fetch(`${base}/p/${card.id}/qr.png`);
