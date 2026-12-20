@@ -72,13 +72,19 @@ function startAnswer(senderKey, event) {
   };
 }
 
+// What the landing page's button puts in the message box. The note tells people
+// they can send it as it is; the bot treats the whole text as START.
+export const START_TEXT = 'START (send as is, no need to edit)';
+const squash = (s) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+const isStart = (msg) => /^start$/i.test(msg) || squash(msg) === squash(START_TEXT);
+
 export async function handleMessage(senderKey, text, publicUrl) {
   const msg = String(text ?? '').trim();
   const session = sessions.get(senderKey);
   const url = findUrl(msg);
 
   // START (or anything before a session exists) asks for the link.
-  if (/^start$/i.test(msg) || (!session && !url)) {
+  if (isStart(msg) || (!session && !url)) {
     sessions.delete(senderKey);
     return { replies: [ASK_LINK] };
   }

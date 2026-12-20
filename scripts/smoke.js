@@ -168,6 +168,12 @@ try {
   check('Sentence is not used as a name, only the name in it', s1.card?.profile.name === 'Test Demo', s1.card?.profile.name ?? s1.replies?.[0]);
   check('Handle in the sentence is kept', s1.card?.profile.links.some((l) => l.url === 'https://x.com/testest'));
 
+  // The landing button's prefilled text works as START, even in the middle of a chat.
+  await brain('START', 'button-tester');
+  await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'button-tester');
+  const bt = await brain('START (send as is, no need to edit)', 'button-tester');
+  check('Prefilled button text starts over', /link to the event/i.test(bt.replies?.[0] ?? ''), bt.replies?.[0]);
+
   // Review fix: "Tester, building ..." used to make the bot ask for the name again.
   await brain('START', 'first-field-tester');
   await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'first-field-tester');

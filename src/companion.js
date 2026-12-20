@@ -1,6 +1,7 @@
 // Public companion page: one-tap iMessage button, web tester for judges
 // without an iPhone, and a live redacted mirror of the last 5 turns.
 
+import { START_TEXT } from './brain.js';
 import { icon } from './icons.js';
 
 const esc = (s) =>
@@ -14,7 +15,7 @@ const DESCRIPTION =
 
 export function renderCompanion({ phone, publicUrl = '' }) {
   const e164 = /^\+[1-9]\d{6,14}$/.test(phone ?? '') ? phone : null;
-  const sms = e164 ? `sms:${e164}?&body=START` : null;
+  const sms = e164 ? `sms:${e164}?&body=${encodeURIComponent(START_TEXT)}` : null;
 
   return `<!DOCTYPE html>
 <html lang="en">
