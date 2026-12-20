@@ -3,7 +3,7 @@
 import QRCode from 'qrcode';
 import { palette } from './color.js';
 import { icon } from './icons.js';
-import { START_WORD, smsHref, prettyPhone } from './start.js';
+import { START_WORD, smsHref } from './start.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -87,8 +87,7 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
         <h2>Want a card like this?</h2>
         ${sms
           ? `<a class="go tap" href="${esc(sms)}">${icon('message-circle')} Text ${START_WORD} on iMessage</a>
-        <p class="alt">or text ${START_WORD} to <b>${esc(prettyPhone(phone))}</b></p>
-        <a class="web" href="/#try">Try it in your browser</a>`
+        <a class="web" href="/#try">or try it in your browser</a>`
           : `<a class="go tap" href="/">Make your card</a>`}
       </div>`;
 
@@ -233,16 +232,17 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
     55%  { opacity: .85; }
     100% { transform: translate(-50%, -50%) scale(1.25); opacity: 0; }
   }
-  .foot { margin-top: 14px; font: 11px/1.6 ui-monospace, SFMono-Regular, monospace; opacity: .6; }
+  .foot { margin-top: 14px; font: 9px/1.5 ui-monospace, SFMono-Regular, monospace; opacity: .5; }
   .yt { margin-top: auto; padding-top: 18px; border-top: .5px solid rgba(255,255,255,.3); }
   .yt h2 { font-size: 16px; font-weight: 600; line-height: 1.2; margin: 0 0 12px; }
   .yt .go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
-            background: rgba(255,255,255,.78); color: #000; font-weight: 600; font-size: 14px; }
+            background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.35);
+            font-weight: 600; font-size: 14px; transition: background .15s, border-color .15s, box-shadow .15s; }
+  /* Pressed: brighter glass. */
+  .yt .go:active { background: rgba(255,255,255,.3); border-color: rgba(255,255,255,.6);
+                   box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
   .yt .go .ic { font-size: 17px; }
-  .yt .alt { margin: 10px 0 0; text-align: center; font-size: 13px; opacity: .75; }
-  .yt .alt b { font-weight: 600; opacity: 1; user-select: all; -webkit-user-select: all; }
-  .yt .go.tap::after { background: radial-gradient(circle, rgba(0,0,0,.16), rgba(0,0,0,.08) 40%, transparent 70%); }
-  .yt .web { display: block; text-align: center; font-size: 13px; opacity: .75; margin-top: 4px;
+  .yt .web { display: block; text-align: center; font-size: 13px; opacity: .75; margin-top: 10px;
              text-decoration: underline; text-underline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
     .bl { animation: none; }
@@ -290,6 +290,8 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
   </div>
 </main>
 <script>
+  // iPhone Safari shows :active (the pressed look) only when a touch listener exists.
+  document.addEventListener('touchstart', () => {}, { passive: true });
   const flip = document.getElementById('flip');
   function flipCard(back) {
     flip.classList.add('spun');
