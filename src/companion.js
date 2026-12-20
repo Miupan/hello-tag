@@ -65,7 +65,7 @@ export function renderCompanion({ phone, publicUrl = '' }) {
          background: #fff; color: #000; font-size: 17px; font-weight: 600; text-decoration: none; }
   .cta .ic { font-size: 22px; }
   .note { font-size: 13px; opacity: .55; margin: 10px 0 0; text-align: center; }
-  /* The HELLO button stays at the bottom of the screen while you scroll. */
+  /* The START button stays at the bottom of the screen while you scroll. */
   .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; pointer-events: none;
           padding: 28px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
           background: linear-gradient(to top, rgba(7,18,15,.96) 55%, rgba(7,18,15,0)); transition: opacity .2s, transform .2s; }
@@ -171,7 +171,7 @@ export function renderCompanion({ phone, publicUrl = '' }) {
 ${
   sms
     ? `<div class="dock" id="dock">
-  <a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Say ${START_WORD} on iMessage</a>
+  <a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text ${START_WORD} on iMessage</a>
   <p class="note">Opens Messages with ${START_WORD} ready to send.</p>
 </div>`
     : ''

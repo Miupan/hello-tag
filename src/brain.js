@@ -1,5 +1,5 @@
 // The conversation:
-//   HELLO (or START) -> ask for event link
+//   START (or HELLO) -> ask for event link
 //   link  -> read event (Nebius #1), ask for name, current work and 1-2 links
 //   answer -> sort it (Nebius #2), make the card, reply with QR + page URL
 // Same brain serves the Linq webhook and POST /api/brain (web tester).
@@ -74,8 +74,8 @@ function startAnswer(senderKey, event) {
 
 // What the landing page's button puts in the message box. The note tells people
 // they can send it as it is; the bot treats the whole text as a fresh start.
-// HELLO is the keyword; START still works, as do the button texts, old and new.
-export const START_WORD = 'HELLO';
+// START is the keyword the Linq challenge asks for; HELLO also works, as do the button texts.
+export const START_WORD = 'START';
 export const START_TEXT = `${START_WORD} (send as is, no need to edit)`;
 const squash = (s) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
 const STARTERS = new Set(['hello', 'start', 'hello send as is no need to edit', 'start send as is no need to edit']);

@@ -173,7 +173,7 @@ try {
   // The landing button's prefilled text works as START, even in the middle of a chat.
   await brain('START', 'button-tester');
   await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'button-tester');
-  const bt = await brain('HELLO (send as is, no need to edit)', 'button-tester');
+  const bt = await brain('START (send as is, no need to edit)', 'button-tester');
   check('Prefilled button text starts over', /link to the event/i.test(bt.replies?.[0] ?? ''), bt.replies?.[0]);
   await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'button-tester');
   const hi = await brain('hello', 'button-tester');
