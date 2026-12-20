@@ -44,9 +44,12 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
     try {
       const url = new URL(req.url, 'http://localhost');
       const path = url.pathname;
+      // HEAD asks "is this page there?" (link checkers, preview and screenshot bots). Answer it like
+      // GET; Node sends the headers without the body.
+      const method = req.method === 'HEAD' ? 'GET' : req.method;
 
       // Also says whether the setup is complete (no secret values, only yes/no).
-      if (req.method === 'GET' && path === '/api/health') {
+      if (method === 'GET' && path === '/api/health') {
         return json(res, 200, {
           ok: true,
           publicUrl: publicUrl(),
@@ -59,7 +62,7 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       }
 
       // Linq inbound messages. Verify, answer fast, reply in the background.
-      if (req.method === 'POST' && path === '/webhooks/linq') {
+      if (method === 'POST' && path === '/webhooks/linq') {
         const raw = await readRaw(req, 1_000_000);
         if (!verifyWebhook(raw, req.headers, process.env.LINQ_WEBHOOK_SECRET)) {
           return json(res, 401, { error: 'Bad signature' });
@@ -70,7 +73,7 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       }
 
       // Web tester for judges without an iPhone. Same brain as iMessage.
-      if (req.method === 'POST' && path === '/api/brain') {
+      if (method === 'POST' && path === '/api/brain') {
         const body = await readJson(req);
         const browserId = String(body.from || 'anon').slice(0, 64);
         // Limit by network address and by browser, so neither can flood the bot.
@@ -82,12 +85,12 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       }
 
       // Redacted mirror of the last 5 turns.
-      if (req.method === 'GET' && path === '/api/turns') {
+      if (method === 'GET' && path === '/api/turns') {
         return json(res, 200, { turns: recentTurns() });
       }
 
       const m = path.match(/^\/p\/([\w-]+)(\/qr\.png|\/card\.png|\/contact\.vcf|\/card\.pkpass)?$/);
-      if (req.method === 'GET' && m) {
+      if (method === 'GET' && m) {
         const card = getCard(m[1]);
         if (!card) {
           if (m[2]) return send(res, 404, 'text/plain', 'Not found');
@@ -127,18 +130,18 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
         return send(res, 200, 'text/html; charset=utf-8', await renderCardPage(card, publicUrl()));
       }
 
-      if (req.method === 'GET' && path === '/') {
+      if (method === 'GET' && path === '/') {
         return send(res, 200, 'text/html; charset=utf-8', renderCompanion({ phone: process.env.LINQ_PHONE, publicUrl: publicUrl(), msProjectId: process.env.MS_PROJECT_ID }));
       }
 
-      if (req.method === 'GET' && (path === '/terms' || path === '/privacy')) {
+      if (method === 'GET' && (path === '/terms' || path === '/privacy')) {
         return send(res, 200, 'text/html; charset=utf-8', path === '/terms' ? renderTerms() : renderPrivacy(), {
           'Cache-Control': 'public, max-age=300',
         });
       }
 
       // The owner's numbers. Hidden unless ADMIN_PASSWORD is set; wrong guesses are rate-limited.
-      if (req.method === 'GET' && path === '/admin') {
+      if (method === 'GET' && path === '/admin') {
         if (!adminEnabled()) return send(res, 404, 'text/plain', 'Not found');
         const noStore = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
         if (!adminAuthorized(req)) {
@@ -149,7 +152,7 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       }
 
       // The one picture on the landing page: a demo card with made-up details.
-      if (req.method === 'GET' && path === '/assets/demo-screen.jpg') {
+      if (method === 'GET' && path === '/assets/demo-screen.jpg') {
         return send(res, 200, 'image/jpeg', DEMO_SCREEN, { 'Cache-Control': 'public, max-age=86400' });
       }
 

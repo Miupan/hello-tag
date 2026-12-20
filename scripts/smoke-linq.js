@@ -162,6 +162,10 @@ try {
   const home = await fetch(`${base}/`);
   const html = await home.text();
   check('Companion page is 200', home.status === 200);
+  const head = await fetch(`${base}/`, { method: 'HEAD' });
+  check('HEAD on the home page is 200 with no body', head.status === 200 && (await head.text()) === '' && /text\/html/.test(head.headers.get('content-type') ?? ''));
+  const headImg = await fetch(`${base}/assets/demo-screen.jpg`, { method: 'HEAD' });
+  check('HEAD on the preview picture is 200', headImg.status === 200);
   check('One-tap START button with the send-as-is note', html.includes('href="sms:+15550100000?&amp;body=START%20(send%20as%20is%2C%20no%20need%20to%20edit)"') && html.includes('Text START on iMessage'));
   check('Page says what Hello Tag makes', html.includes('A profile card for each event, by text.'));
   check('Number is shown for people on a computer', html.includes('or text START to <span>+1 (555) 010-0000</span>'));
