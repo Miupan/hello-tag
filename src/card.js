@@ -240,7 +240,7 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
   .brand .ic, .add .ic { font-size: 18px; }
   .add.wallet { margin-top: 10px; }
   .add[hidden] { display: none; }
-  .row .hd { margin-left: auto; opacity: .7; font-size: 13px; }
+  .row .hd { margin-left: auto; padding-left: 12px; min-width: 0; text-align: right; overflow-wrap: anywhere; opacity: .7; font-size: 13px; }
   .row .arr { margin-left: 12px; }
   .add { margin-top: 22px; background: rgba(255,255,255,.12); color: #fff;
          border: 1px solid rgba(255,255,255,.35); font-weight: 600; font-size: 15px;
