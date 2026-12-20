@@ -97,7 +97,7 @@ export async function renderCardImage(html) {
   });
 }
 
-// Cards never change, so keep recent images in memory.
+// Cards rarely change, so keep recent images in memory.
 const cache = new Map();
 const pending = new Map();
 export async function cardImage(card, publicUrl) {
@@ -113,6 +113,11 @@ export async function cardImage(card, publicUrl) {
   } finally {
     pending.delete(card.id);
   }
+}
+
+// The card changed (links added): take a new picture next time.
+export function forgetCardImage(id) {
+  cache.delete(id);
 }
 
 // Start the photo as soon as a card exists, so it is ready when Linq fetches it.

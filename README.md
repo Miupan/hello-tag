@@ -68,9 +68,11 @@ table, so they survive deletion.
   the background. See `src/linq.js` and `src/inbox.js`.
 - Replies go out through the Linq API as text, the card picture, and the card link on its own line
   so iMessage shows a preview.
-- iMessage sends a reply like `Mei, designer, https://a.com, https://b.com` as separate messages
-  (each link gets its own preview). While Hello Tag waits for an answer, messages that arrive
-  within 1.5 seconds of each other are read as one.
+- iMessage sends a reply like `Mei, designer, https://a.com, https://b.com` as separate messages:
+  the text first, then each link on its own once its preview loads, sometimes seconds later.
+  Messages from one person are answered one at a time, in order. Links that come alone within
+  3 minutes of a card are added to that card (no AI call; the type comes from the address), with a
+  short "Added 1 link to your card" reply. A lone comma between them is ignored.
 - Unfinished chats are kept in the database for up to 2 hours, so a restart or deploy in the middle
   of a chat doesn't lose the event.
 - `npm run linq:subscribe` registers the webhook and saves the signing secret without printing it.
@@ -153,7 +155,6 @@ npm test                        # fictional data only, no keys needed
 | `ADMIN_PASSWORD`, `STATS_TIMEZONE` | Optional: turns on `/admin`; days counted in this time zone |
 | `CARD_TTL_DAYS` | Optional: days a card lasts (default 7) |
 | `RATE_LIMIT_PER_MIN`, `NEBIUS_HOURLY_LIMIT` | Optional: limits (defaults 10 and 300) |
-| `MERGE_MS` | Optional: how long to wait for the rest of an answer iMessage split up (default 1500) |
 | `MS_INGEST_KEY`, `MS_PROJECT_ID` | Optional: Merry Shipmas user reporting and visit counter |
 | `PASS_P12_BASE64`, `PASS_P12_PASSWORD` | Optional: Apple Wallet. Pass Type ID certificate and key from Keychain as .p12, base64 (`base64 -i pass.p12 \| pbcopy`) |
 

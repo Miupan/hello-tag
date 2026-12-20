@@ -11,7 +11,7 @@ process.env.LINQ_PHONE = '+15550100000';
 process.env.HASH_SECRET = 'test-hash-secret';
 process.env.ALLOW_PRIVATE_URLS = '1';
 process.env.DATA_DIR = ':memory:';
-process.env.MERGE_MS = '300'; // split iMessage parts arrive within this window in the test
+process.env.RATE_LIMIT_PER_MIN = '1000'; // this test talks fast; smoke.js tests the limit
 delete process.env.MS_INGEST_KEY;
 
 const { createApp } = await import('../src/server.js');
@@ -118,22 +118,6 @@ try {
   check('Idempotency keys set', fin.every((m) => m.body.message.idempotency_key));
   check('Whole 3-turn flow is fast', ms < 15_000, `${ms} ms`);
 
-  // iMessage splits "text, link, link" into separate messages: they are read as one answer.
-  await inbound('START');
-  await inbound(`http://127.0.0.1:${fixturePort}/e/mixer`);
-  const beforeSplit = replies().length;
-  for (const part of ['Mei Tanaka, designer at Acme, building tools for small teams,', 'https://mei.example.com', ',', 'https://github.com/meidemo']) {
-    await inbound(part, { wait: false });
-  }
-  await Promise.all(jobs.splice(0));
-  const split = replies().slice(beforeSplit);
-  const splitText = split.map((m) => m.body.message.parts.map((p) => p.value ?? p.url).join(' ')).join(' | ');
-  const cardPage = split[1]?.body.message.parts[0].value ?? '';
-  const cardHtml = cardPage.startsWith('http') ? await (await fetch(cardPage)).text() : '';
-  check('Split iMessage answer makes one card', split.length === 2 && /\/card\.png$/.test(split[0]?.body.message.parts[1]?.url ?? ''), splitText.slice(0, 200));
-  check('No part of the split answer is read as a new event', !/Got it:/.test(splitText));
-  check('Both split links end up on the card', cardHtml.includes('mei.example.com') && cardHtml.includes('github.com/meidemo'));
-
   // Duplicate delivery is ignored.
   const count = replies().length;
   await inbound('START', { eventId: 'evt_dup' });
@@ -151,6 +135,30 @@ try {
   check('Mirror still shows START and the event page', mirror.includes('"START"') && mirror.includes('/e/mixer'));
   check('Mirror has no phone numbers or emails',
     !mirror.includes('5550123456') && !mirror.includes('7700') && !mirror.includes('aki@example.com'));
+  // iMessage splits "text, link, link" into separate messages: they are read as one answer.
+  await inbound('START');
+  await inbound(`http://127.0.0.1:${fixturePort}/e/mixer`);
+  const beforeSplit = replies().length;
+  for (const part of ['Mei Tanaka, designer at Acme, building tools for small teams,', 'https://mei.example.com', ',', 'https://github.com/meidemo']) {
+    await inbound(part, { wait: false });
+  }
+  await Promise.all(jobs.splice(0));
+  const split = replies().slice(beforeSplit);
+  const splitText = split.map((m) => m.body.message.parts.map((p) => p.value ?? p.url).join(' ')).join(' | ');
+  const cardPage = split[1]?.body.message.parts[0].value ?? '';
+  const cardHtml = cardPage.startsWith('http') ? await (await fetch(cardPage)).text() : '';
+  check('Split iMessage answer makes one card', split.filter((m) => /\/card\.png$/.test(m.body.message.parts[1]?.url ?? '')).length === 1, splitText.slice(0, 300));
+  check('No part of the split answer is read as a new event', !/Got it:|link to the event/.test(splitText));
+  check('Late links are added to the card, the comma is ignored', split.length === 4 && split.slice(2).every((m) => /^Added .* to your card/.test(m.body.message.parts[0].value)), `${split.length} messages`);
+  check('Both split links end up on the card', cardHtml.includes('mei.example.com') && cardHtml.includes('github.com/meidemo'));
+  // Even when a link comes seconds later, after the card is done.
+  await new Promise((r) => setTimeout(r, 1200));
+  await inbound('https://example.net/late-blog');
+  const lateHtml = cardPage ? await (await fetch(cardPage)).text() : '';
+  check('A link seconds later still goes on the card', /^Added 1 link/.test(replies().at(-1)?.body.message.parts[0].value ?? '') && lateHtml.includes('example.net/late-blog'));
+
+  check('Mirror never names an added link', !/example\.(net|org|com)|github\.com\/meidemo/.test(JSON.stringify((await (await fetch(`${base}/api/turns`)).json()).turns)));
+
   const home = await fetch(`${base}/`);
   const html = await home.text();
   check('Companion page is 200', home.status === 200);

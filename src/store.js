@@ -131,6 +131,23 @@ export function getCard(id) {
   return card;
 }
 
+// The card this sender made most recently, if it was made in the last `withinMs`.
+export function recentCardBy(owner, withinMs) {
+  if (!owner) return null;
+  const row = open()
+    .prepare('SELECT data FROM cards WHERE owner = ? AND created_at >= ? ORDER BY created_at DESC LIMIT 1')
+    .get(owner, new Date(Date.now() - withinMs).toISOString());
+  return row ? JSON.parse(row.data) : null;
+}
+
+export function saveCardProfile(id, profile) {
+  const card = getCard(id);
+  if (!card) return null;
+  card.profile = profile;
+  open().prepare('UPDATE cards SET data = ? WHERE id = ?').run(JSON.stringify(card), id);
+  return card;
+}
+
 // "DELETE MY CARDS": remove every card this sender made. Returns how many.
 export function deleteCardsBy(owner) {
   if (!owner) return 0;

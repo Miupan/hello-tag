@@ -6,7 +6,7 @@
 import { nebiusReady, parseProfileWithNebius } from './nebius.js';
 import { LINK_FIELDS, normalizeLink } from './fields.js';
 
-const KNOWN_HOSTS = {
+export const KNOWN_HOSTS = {
   'linkedin.com': 'linkedin',
   'x.com': 'x',
   'twitter.com': 'x',

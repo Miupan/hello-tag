@@ -5,10 +5,10 @@
 // Same brain serves the Linq webhook and POST /api/brain (web tester).
 
 import { findUrl, readEvent, describeEvent } from './event.js';
-import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
-import { BUTTON_LABELS } from './fields.js';
-import { warmCardImage } from './cardimage.js';
-import { createCard, deleteCardsBy, cardTtlDays, chats } from './store.js';
+import { parseProfile, looksLikeName, mergeProfiles, KNOWN_HOSTS } from './profile.js';
+import { BUTTON_LABELS, normalizeLink } from './fields.js';
+import { warmCardImage, forgetCardImage } from './cardimage.js';
+import { createCard, deleteCardsBy, cardTtlDays, chats, recentCardBy, saveCardProfile } from './store.js';
 
 // senderKey -> { step: 'answer' | 'name' | 'eventName', event, telemetry, partial? }
 // Kept in the database, so a restart or deploy mid-chat doesn't lose the event.
@@ -30,6 +30,43 @@ export function isEventLink(msg, url) {
   const rest = msg.replace(url, ' ');
   // A profile answer lists several things, or a handle.
   return (rest.match(/,/g) ?? []).length < 2 && !/(^|\s)@\w/.test(rest);
+}
+
+// iMessage sends the links in "Mei, designer, https://a.com, https://b.com" as messages of their own,
+// sometimes seconds after the text (each waits for its preview). Links that come alone, soon after
+// a card was made, are added to that card. No AI call: the link type comes from the address.
+const LATE_LINK_MS = 3 * 60_000;
+const MAX_LINKS = 5;
+const LINK_RE = /(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s,;]*)?/gi;
+
+// The links in a message that holds nothing else (punctuation aside), or null.
+function linksOnly(msg) {
+  const found = msg.match(LINK_RE) ?? [];
+  const rest = msg.replace(LINK_RE, ' ').replace(/[\s,.;:!?、。・|/-]+/g, '');
+  return rest ? null : found.map((raw) => raw.replace(/[.,;:!?)\]]+$/, ''));
+}
+
+function addLateLinks(card, raws) {
+  const p = card.profile;
+  const links = [...(p.links ?? [])];
+  const added = [];
+  for (const raw of raws) {
+    let host;
+    try {
+      host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./, '');
+    } catch {
+      continue;
+    }
+    const type = KNOWN_HOSTS[host] ?? 'website';
+    const url = normalizeLink(type, raw);
+    if (!url || links.length >= MAX_LINKS || links.some((l) => l.url === url)) continue;
+    links.push({ type, url });
+    added.push(host);
+  }
+  if (!added.length) return [];
+  saveCardProfile(card.id, { ...p, links, main: p.main ?? links[0].type });
+  forgetCardImage(card.id);
+  return added;
 }
 
 const PROFILE_TOO_SOON = "That looks like your profile. First, send me the link to the event you're going to.";
@@ -124,6 +161,8 @@ export function describeProfile(p) {
 
 function mirrorOf(msg, step, out) {
   if (isStart(msg) || isDelete(msg)) return msg;
+  if (out.addedLinks) return `[${plural(out.addedLinks, 'link')} added to the card]`;
+  if (out.ignored) return '[message]';
   const url = findUrl(msg);
   if (url && (!step || step === 'link' || step === 'eventName') && isEventLink(msg, url)) {
     try {
@@ -143,6 +182,8 @@ export async function handleMessage(senderKey, text, publicUrl) {
   const out = await respond(senderKey, text, publicUrl);
   const mirror = mirrorOf(String(text ?? '').trim(), step, out);
   delete out.partial;
+  delete out.ignored;
+  delete out.addedLinks;
   return { ...out, mirror };
 }
 
@@ -155,6 +196,23 @@ async function respond(senderKey, text, publicUrl) {
   if (isDelete(msg)) {
     sessions.delete(senderKey);
     return { replies: [deleted(deleteCardsBy(senderKey))] };
+  }
+
+  // Links that trail a reply we already made a card from: add them to that card.
+  if (!session) {
+    const raws = linksOnly(msg);
+    const recent = raws && recentCardBy(senderKey, LATE_LINK_MS);
+    if (recent) {
+      if (!raws.length) return { replies: [], ignored: true }; // the comma between two links
+      const added = addLateLinks(recent, raws);
+      if (added.length) {
+        return {
+          replies: [`Added ${plural(added.length, 'link')} to your card. (A card for another event? Send START first.)`],
+          addedLinks: added.length,
+        };
+      }
+      return { replies: [], ignored: true }; // already on the card (or the card is full)
+    }
   }
 
   // START (or anything before a session exists) asks for the link.

@@ -2,10 +2,20 @@
 
 import { handleMessage } from './brain.js';
 import { recordTurn } from './turns.js';
-import { recordVisit, chats } from './store.js';
+import { recordVisit } from './store.js';
 import { hashPerson, reportUser } from './privacy.js';
 import { parseInbound, sendParts, startTyping } from './linq.js';
 import { allow, perMinute, SLOW_DOWN } from './limits.js';
+
+// One person's messages are answered one at a time, in the order they came. iMessage sends the
+// links in a reply as messages of their own; they must not be read while the card is being made.
+const queues = new Map();
+function inOrder(person, job) {
+  const next = (queues.get(person) ?? Promise.resolve()).catch(() => {}).then(job);
+  queues.set(person, next);
+  next.finally(() => queues.get(person) === next && queues.delete(person)).catch(() => {});
+  return next;
+}
 
 async function converse(channel, person, text, publicUrl) {
   const started = performance.now();
@@ -15,6 +25,7 @@ async function converse(channel, person, text, publicUrl) {
     console.error('Counting visit failed:', err.message);
   }
   const out = await handleMessage(`${channel}:${person}`, text, publicUrl);
+  if (!out.replies.length) return out; // a stray comma between links: nothing to say
   recordTurn({
     channel,
     person,
@@ -26,7 +37,8 @@ async function converse(channel, person, text, publicUrl) {
 }
 
 export function converseWeb(browserId, text, publicUrl) {
-  return converse('web', hashPerson(`web:${browserId}`), text, publicUrl);
+  const person = hashPerson(`web:${browserId}`);
+  return inOrder(`web:${person}`, () => converse('web', person, text, publicUrl));
 }
 
 // Linq delivers at least once: remember recent event ids.
@@ -37,34 +49,6 @@ function firstTime(eventId) {
   seen.add(eventId);
   if (seen.size > 5000) seen.delete(seen.values().next().value);
   return true;
-}
-
-// iMessage sends "Mei, designer, https://a.com, https://b.com" as separate messages: each link gets
-// its own preview bubble, and the text between them comes on its own. While we wait for an answer,
-// messages from one person that arrive within MERGE_MS of each other are read as one message.
-const mergeMs = () => Number(process.env.MERGE_MS ?? 1500);
-const MERGE_STEPS = new Set(['answer', 'name', 'eventName']);
-const gathering = new Map(); // person -> { texts, timer, flush }
-
-// Resolves with the joined text for the first message of a burst, or null for the ones merged into it.
-function gather(person, text) {
-  const open = gathering.get(person);
-  if (open) {
-    open.texts.push(text);
-    clearTimeout(open.timer);
-    open.timer = setTimeout(open.flush, mergeMs());
-    return Promise.resolve(null);
-  }
-  if (!MERGE_STEPS.has(chats.get(`linq:${person}`)?.step)) return Promise.resolve(text);
-  return new Promise((resolve) => {
-    const burst = { texts: [text] };
-    burst.flush = () => {
-      gathering.delete(person);
-      resolve(burst.texts.join(' ').replace(/\s+,/g, ','));
-    };
-    burst.timer = setTimeout(burst.flush, mergeMs());
-    gathering.set(person, burst);
-  });
 }
 
 // Returns quickly; the reply is sent in the background so the webhook
@@ -82,13 +66,13 @@ export function acceptLinqEvent(payload, publicUrl) {
     }
     return { accepted: false, limited: true };
   }
-  const done = (async () => {
+  reportUser(person);
+  startTyping(msg.chatId);
+  // Answer and send in order, so a late link's reply never lands between the card's two messages.
+  const done = inOrder(`linq:${person}`, async () => {
     try {
-      reportUser(person);
-      startTyping(msg.chatId);
-      const text = await gather(person, msg.text);
-      if (text === null) return; // merged into the message before it
-      const out = await converse('linq', person, text, publicUrl);
+      const out = await converse('linq', person, msg.text, publicUrl);
+      if (!out.replies.length) return;
       await deliver(msg.chatId, out, msg.eventId);
     } catch (err) {
       console.error('Linq reply failed:', err.message);
@@ -96,7 +80,7 @@ export function acceptLinqEvent(payload, publicUrl) {
         { type: 'text', value: 'Sorry, something went wrong on my side. Please try again.' },
       ]).catch(() => {});
     }
-  })();
+  });
   return { accepted: true, done };
 }
 
