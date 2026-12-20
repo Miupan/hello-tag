@@ -132,6 +132,7 @@ try {
   check('Card page asks search engines not to index it', html.includes('<meta name="robots" content="noindex, nofollow">'));
   check('Card back links to the privacy policy', html.includes('href="/privacy"'));
   check('Card back invites viewers to make their own', html.includes('Want a card like this?') && html.includes('href="/#try"'));
+  check('Card back shows the number to text', !process.env.LINQ_PHONE || html.includes('+1 (650) 289-8097') || html.includes('or text START to'));
   check('Card front has no contacts icon and says Scan to save my card', !/class="icons[^]*?aria-label="Add to contacts"/.test(html.split('class="face b"')[0]) && html.includes('Scan to save my card'));
   check('Card spins once and can be swiped', html.includes('@keyframes spin') && html.includes('touch-action: pan-y') && html.includes("addEventListener('pointerup'"));
   check('Front shows name, work and event',

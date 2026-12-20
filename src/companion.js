@@ -1,7 +1,7 @@
 // Public companion page: one-tap iMessage button, web tester for judges
 // without an iPhone, and a live redacted mirror of the last 5 turns.
 
-import { START_WORD, smsHref } from './start.js';
+import { START_WORD, smsHref, prettyPhone } from './start.js';
 import { icon } from './icons.js';
 
 const esc = (s) =>
@@ -12,12 +12,6 @@ const esc = (s) =>
 const TITLE = 'Hello Tag: a profile card for every event, by text';
 const DESCRIPTION =
   "Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan.";
-
-// "+16502898097" -> "+1 (650) 289-8097"; other countries stay as they are.
-function prettyPhone(e164) {
-  const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
-  return m ? `+1 (${m[1]}) ${m[2]}-${m[3]}` : e164;
-}
 
 export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   // Merry Shipmas counts page visits with its /u.js snippet (a random browser id, nothing else).

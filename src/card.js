@@ -3,7 +3,7 @@
 import QRCode from 'qrcode';
 import { palette } from './color.js';
 import { icon } from './icons.js';
-import { START_WORD, smsHref } from './start.js';
+import { START_WORD, smsHref, prettyPhone } from './start.js';
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -85,10 +85,10 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
   // For people who scanned this card: invite them to make their own.
   const yourTurn = `<div class="yt">
         <h2>Want a card like this?</h2>
-        <p>Make one for your next event, by text.</p>
         ${sms
           ? `<a class="go tap" href="${esc(sms)}">${icon('message-circle')} Text ${START_WORD} on iMessage</a>
-        <a class="web" href="/#try">or try it in your browser</a>`
+        <p class="alt">or text ${START_WORD} to <b>${esc(prettyPhone(phone))}</b></p>
+        <a class="web" href="/#try">Try it in your browser</a>`
           : `<a class="go tap" href="/">Make your card</a>`}
       </div>`;
 
@@ -235,13 +235,14 @@ export async function renderCardPage(card, publicUrl, phone = process.env.LINQ_P
   }
   .foot { margin-top: 14px; font: 11px/1.6 ui-monospace, SFMono-Regular, monospace; opacity: .6; }
   .yt { margin-top: auto; padding-top: 18px; border-top: .5px solid rgba(255,255,255,.3); }
-  .yt h2 { font-size: 24px; line-height: 1.1; margin: 0; letter-spacing: -.01em; }
-  .yt p { margin: 6px 0 14px; font-size: 14px; opacity: .8; }
-  .yt .go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px;
-            background: #fff; color: #000; font-weight: 600; font-size: 15px; }
-  .yt .go .ic { font-size: 18px; }
+  .yt h2 { font-size: 16px; font-weight: 600; line-height: 1.2; margin: 0 0 12px; }
+  .yt .go { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+            background: rgba(255,255,255,.78); color: #000; font-weight: 600; font-size: 14px; }
+  .yt .go .ic { font-size: 17px; }
+  .yt .alt { margin: 10px 0 0; text-align: center; font-size: 13px; opacity: .75; }
+  .yt .alt b { font-weight: 600; opacity: 1; user-select: all; -webkit-user-select: all; }
   .yt .go.tap::after { background: radial-gradient(circle, rgba(0,0,0,.16), rgba(0,0,0,.08) 40%, transparent 70%); }
-  .yt .web { display: block; text-align: center; font-size: 13px; opacity: .75; margin-top: 10px;
+  .yt .web { display: block; text-align: center; font-size: 13px; opacity: .75; margin-top: 4px;
              text-decoration: underline; text-underline-offset: 3px; }
   @media (prefers-reduced-motion: reduce) {
     .bl { animation: none; }
