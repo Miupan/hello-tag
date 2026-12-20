@@ -12,7 +12,8 @@ const THEMES = ['business', 'tech', 'creative', 'fun'];
 
 export function findUrl(text) {
   const m = String(text).match(/https?:\/\/[^\s<>"']+/i);
-  return m ? m[0] : null;
+  // "https://site.com, Mei" or "(https://site.com)." : the punctuation after a link isn't part of it.
+  return m ? m[0].replace(/[.,;:!?)\]]+$/, '') : null;
 }
 
 function decodeEntities(s) {

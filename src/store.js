@@ -31,6 +31,12 @@ function open() {
       messages INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (person, channel, day)
     );
+    -- Unfinished chats, so a restart or deploy in the middle of one doesn't lose it. Deleted after 2 hours.
+    CREATE TABLE IF NOT EXISTS chats (
+      key TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
     -- How many cards were made per day and channel. Cards themselves are deleted after CARD_TTL_DAYS,
     -- so the owner's numbers come from here.
     CREATE TABLE IF NOT EXISTS cards_made (
@@ -65,8 +71,35 @@ export const cardTtlDays = () => Math.max(1, Math.floor(Number(process.env.CARD_
 const ttlMs = () => cardTtlDays() * 86_400_000;
 export const expiresAt = (card) => new Date(new Date(card.createdAt).getTime() + ttlMs());
 
-// Delete every card past its time. Returns how many.
+// Unfinished chats (keyed by the hashed sender). They last CHAT_TTL_MS after the last message.
+const CHAT_TTL_MS = 2 * 3_600_000;
+export const chats = {
+  get(key) {
+    const row = open().prepare('SELECT data, updated_at FROM chats WHERE key = ?').get(key);
+    if (!row) return undefined;
+    if (Date.now() - new Date(row.updated_at).getTime() > CHAT_TTL_MS) {
+      open().prepare('DELETE FROM chats WHERE key = ?').run(key);
+      return undefined;
+    }
+    return JSON.parse(row.data);
+  },
+  set(key, value) {
+    open()
+      .prepare('INSERT INTO chats (key, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
+      .run(key, JSON.stringify(value), new Date().toISOString());
+  },
+  delete(key) {
+    open().prepare('DELETE FROM chats WHERE key = ?').run(key);
+  },
+};
+
+// Delete every card past its time (and old unfinished chats). Returns how many cards.
 export function purgeExpiredCards(now = new Date()) {
+  open().prepare('DELETE FROM chats WHERE updated_at < ?').run(new Date(now.getTime() - CHAT_TTL_MS).toISOString());
+  return purgeCards(now);
+}
+
+function purgeCards(now) {
   const cutoff = new Date(now.getTime() - ttlMs()).toISOString();
   return Number(open().prepare('DELETE FROM cards WHERE created_at < ?').run(cutoff).changes);
 }

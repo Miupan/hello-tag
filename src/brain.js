@@ -8,9 +8,32 @@ import { findUrl, readEvent, describeEvent } from './event.js';
 import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
 import { BUTTON_LABELS } from './fields.js';
 import { warmCardImage } from './cardimage.js';
-import { createCard, deleteCardsBy, cardTtlDays } from './store.js';
+import { createCard, deleteCardsBy, cardTtlDays, chats } from './store.js';
 
-const sessions = new Map(); // senderKey -> { step: 'answer' | 'name', event, telemetry, partial? }
+// senderKey -> { step: 'answer' | 'name' | 'eventName', event, telemetry, partial? }
+// Kept in the database, so a restart or deploy mid-chat doesn't lose the event.
+const sessions = chats;
+
+// Links that are someone's profile, never an event page.
+const PROFILE_HOSTS =
+  /(^|\.)(linkedin\.com|x\.com|twitter\.com|instagram\.com|github\.com|facebook\.com|threads\.net|tiktok\.com|youtube\.com|bsky\.app|behance\.net|dribbble\.com)$/i;
+
+// Is this link the event, or part of a profile answer ("Mei, designer at Acme, https://mei.design")?
+export function isEventLink(msg, url) {
+  let host;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  if (PROFILE_HOSTS.test(host)) return false;
+  const rest = msg.replace(url, ' ');
+  // A profile answer lists several things, or a handle.
+  return (rest.match(/,/g) ?? []).length < 2 && !/(^|\s)@\w/.test(rest);
+}
+
+const PROFILE_TOO_SOON = "That looks like your profile. First, send me the link to the event you're going to.";
+const NAME_FIRST = "Thanks! First, what's the event called? Just its name, and I'll ask about you next.";
 
 const ASK_LINK = "Hi, I'm Hello Tag. Send me the link to the event you're going to.";
 
@@ -102,7 +125,7 @@ export function describeProfile(p) {
 function mirrorOf(msg, step, out) {
   if (isStart(msg) || isDelete(msg)) return msg;
   const url = findUrl(msg);
-  if (url && (!step || step === 'link' || step === 'eventName')) {
+  if (url && (!step || step === 'link' || step === 'eventName') && isEventLink(msg, url)) {
     try {
       const u = new URL(url);
       return `${u.host}${u.pathname === '/' ? '' : u.pathname}`; // no query string or fragment
@@ -138,6 +161,11 @@ async function respond(senderKey, text, publicUrl) {
   if (isStart(msg) || (!session && !url)) {
     sessions.delete(senderKey);
     return { replies: [ASK_LINK] };
+  }
+
+  // A profile link before we know the event: don't read it as the event.
+  if (url && (!session || session.step === 'link' || session.step === 'eventName') && !isEventLink(msg, url)) {
+    return { replies: [session?.step === 'eventName' ? NAME_FIRST : PROFILE_TOO_SOON] };
   }
 
   // A link while waiting for one (or instead of the event's name): read the event.
@@ -181,6 +209,7 @@ async function respond(senderKey, text, publicUrl) {
       // Keep what we understood and only ask for the missing name.
       session.step = 'name';
       session.partial = profile;
+      sessions.set(senderKey, session);
       return { replies: ['Almost done. What name should go on your tag?'], telemetry: telemetry ? [telemetry] : [], partial: profile };
     }
 

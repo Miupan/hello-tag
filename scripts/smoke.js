@@ -219,6 +219,27 @@ try {
     resetWallet();
   }
 
+  // Tester feedback: a link in the profile answer was read as a new event.
+  {
+    const ev = `http://127.0.0.1:${fixturePort}/events/ai-mixer`;
+    await brain('START', 'link-tester');
+    await brain(ev, 'link-tester');
+    // A restart between the event and the answer: a new process must still see the chat.
+    const step = execFileSync(process.execPath, ['--no-warnings', '--input-type=module', '-e',
+      `import { DatabaseSync } from 'node:sqlite';
+       const db = new DatabaseSync(${JSON.stringify(join(process.env.DATA_DIR, 'hello-tag.db'))});
+       const rows = db.prepare('SELECT data FROM chats').all().map((r) => JSON.parse(r.data));
+       process.stdout.write(rows.some((c) => c.step === 'answer' && /AI/i.test(c.event?.eventName ?? '')) ? 'answer' : 'missing');`,
+    ], { env: process.env }).toString();
+    check('Unfinished chat survives a restart', step === 'answer', step);
+    const done = await brain('Mei Tanaka, designer at Acme, building a tool for small teams, https://mei.example.com, @mei', 'link-tester');
+    check('A link in the profile answer stays a profile link', Boolean(done.card) && done.card.event.eventName !== 'mei.example.com' && (done.card.profile.links ?? []).some((l) => l.url.includes('mei.example.com')), JSON.stringify(done.card?.profile.links));
+    const early = await brain('Mei Tanaka, designer, https://www.linkedin.com/in/meitanaka', 'early-profile');
+    check('A profile link before the event asks for the event link', !early.card && /link to the event/.test(early.replies?.[0] ?? '') && early.mirror === '[message]', early.mirror);
+    const site = await brain('Here it is: https://mei.example.com, Mei, designer', 'early-profile2');
+    check('A profile answer with commas is not read as an event', /link to the event/.test(site.replies?.[0] ?? ''));
+  }
+
   // The one-line sentence that used to end up in the name slot.
   await brain('START', 'sentence-tester');
   await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'sentence-tester');

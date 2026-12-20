@@ -96,7 +96,7 @@ export function renderPrivacy() {
   <ul>
     <li>Cards: deleted automatically 7 days after they're made, or right away if you delete them first.
       A pass you added to Apple Wallet stays on your phone, but it shows as expired on that day.</li>
-    <li>An unfinished chat: in memory only, until you finish it or the server restarts.</li>
+    <li>An unfinished chat: the event and what you've answered so far, until you finish it, or for up to 2 hours.</li>
     <li>User counts: the scrambled code and the day, for as long as the project runs.</li>
   </ul>
 
