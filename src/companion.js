@@ -52,8 +52,6 @@ export function renderCompanion({ phone, publicUrl = '' }) {
   .iphone .island { position: absolute; top: 19px; left: 50%; transform: translateX(-50%); width: 70px; height: 21px;
                     border-radius: 12px; background: #000; }
   .iphone .btn { position: absolute; width: 3px; background: #2a2a2c; border-radius: 2px; }
-  .stage .link { position: absolute; z-index: 2; left: 0; top: 4px; background: #0a84ff; color: #fff; font-size: 13px;
-                 padding: 7px 12px; border-radius: 16px; border-bottom-left-radius: 5px; }
 
   .tap { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; }
   .tap::after { content: ""; position: absolute; left: var(--rx, 50%); top: var(--ry, 50%); width: 200%; aspect-ratio: 1;
@@ -66,6 +64,15 @@ export function renderCompanion({ phone, publicUrl = '' }) {
          background: #fff; color: #000; font-size: 17px; font-weight: 600; text-decoration: none; }
   .cta .ic { font-size: 22px; }
   .note { font-size: 13px; opacity: .55; margin: 10px 0 0; text-align: center; }
+  /* The START button stays at the bottom of the screen while you scroll. */
+  .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; pointer-events: none;
+          padding: 28px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+          background: linear-gradient(to top, rgba(7,18,15,.96) 55%, rgba(7,18,15,0)); transition: opacity .2s, transform .2s; }
+  .dock > * { max-width: 520px; margin: 0 auto; pointer-events: auto; }
+  .dock .note { margin-top: 8px; pointer-events: none; }
+  .dock.away { opacity: 0; transform: translateY(12px); }
+  .dock.away > * { pointer-events: none; }
+  main.docked { padding-bottom: 140px; }
 
   .sec { font-size: 12px; letter-spacing: .1em; opacity: .55; font-weight: 500; margin: 44px 0 14px; text-transform: uppercase; }
   .steps { margin: 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,.14); }
@@ -109,7 +116,7 @@ export function renderCompanion({ phone, publicUrl = '' }) {
 </style>
 </head>
 <body>
-<main>
+<main${sms ? ' class="docked"' : ''}>
   <div class="bl" style="width:340px;height:340px;left:-140px;top:-60px;background:#1f8f6e"></div>
   <div class="bl" style="width:300px;height:300px;right:-150px;top:260px;background:#1d6f86"></div>
   <div class="bl" style="width:280px;height:280px;left:-120px;top:900px;background:#17604a"></div>
@@ -121,7 +128,6 @@ export function renderCompanion({ phone, publicUrl = '' }) {
   <p class="lead">Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan. No app, no login.</p>
 
   <div class="stage" aria-hidden="true">
-    <div class="link">websummit.com</div>
     <div class="iphone">
       <div class="btn" style="left:-3px;top:110px;height:30px"></div>
       <div class="btn" style="left:-3px;top:155px;height:48px"></div>
@@ -131,12 +137,7 @@ export function renderCompanion({ phone, publicUrl = '' }) {
     </div>
   </div>
 
-  ${
-    sms
-      ? `<a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text START on iMessage</a>
-  <p class="note">Opens Messages with START ready to send.</p>`
-      : '<p class="note">The iMessage number is not set up yet. Try it on the web below.</p>'
-  }
+  ${sms ? '' : '<p class="note">The iMessage number is not set up yet. Try it on the web below.</p>'}
 
   <h2 class="sec">How it works</h2>
   <ol class="steps">
@@ -161,6 +162,14 @@ export function renderCompanion({ phone, publicUrl = '' }) {
 
   <footer><span>Built for Merry Shipmas</span><span>Linq iMessage · Nebius gpt-oss-120b</span></footer>
 </main>
+${
+  sms
+    ? `<div class="dock" id="dock">
+  <a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text START on iMessage</a>
+  <p class="note">Opens Messages with START ready to send.</p>
+</div>`
+    : ''
+}
 <script>
   const id = localStorage.getItem('ht-id') || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
   localStorage.setItem('ht-id', id);
@@ -202,6 +211,10 @@ export function renderCompanion({ phone, publicUrl = '' }) {
   }
 
   t.addEventListener('input', () => { err.textContent = ''; });
+  // Step aside while typing in the web tester, so the keyboard doesn't push the button over the box.
+  const dock = document.getElementById('dock');
+  t.addEventListener('focus', () => dock?.classList.add('away'));
+  t.addEventListener('blur', () => dock?.classList.remove('away'));
   document.getElementById('f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = t.value.trim();
