@@ -207,7 +207,7 @@ async function respond(senderKey, text, publicUrl) {
       const added = addLateLinks(recent, raws);
       if (added.length) {
         return {
-          replies: [`Added ${plural(added.length, 'link')} to your card. (A card for another event? Send START first.)`],
+          replies: [`Your card is updated: ${plural(added.length, 'link')} added. Tap your card link to see it. (A card for another event? Send START first.)`],
           addedLinks: added.length,
         };
       }
