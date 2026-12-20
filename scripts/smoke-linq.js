@@ -141,7 +141,8 @@ try {
   check('Page says what Hello Tag makes', html.includes('A profile card for every event, by text.'));
   check('Number is shown for people on a computer', html.includes('or text START to <span>+1 (555) 010-0000</span>'));
   check('Texting START means agreeing to the terms', html.includes('By texting START, you agree to our <a href="/terms">Terms</a>'));
-  check('Wide screens get a QR code for the phone', html.includes('<div class="scan"><svg') && html.includes('@media (min-width: 960px)'));
+  check('Wide screens link down to the web version', html.includes('<a class="try tap" href="#try">') && html.includes('<section id="try">'));
+  check('No top-right label', !html.includes('iMessage · no app'));
   check('Web chat is labelled as a preview of iMessage', html.includes('Web preview of the iMessage chat') && html.includes('>Preview</span>'));
   const demo = await fetch(`${base}/assets/demo-screen.jpg`);
   check('Demo card picture loads', demo.status === 200 && demo.headers.get('content-type') === 'image/jpeg');

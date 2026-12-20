@@ -2,7 +2,6 @@
 // without an iPhone, and a live redacted mirror of the last 5 turns.
 
 import { START_TEXT, START_WORD } from './brain.js';
-import QRCode from 'qrcode';
 import { icon } from './icons.js';
 
 const esc = (s) =>
@@ -18,15 +17,6 @@ const DESCRIPTION =
 function prettyPhone(e164) {
   const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(e164);
   return m ? `+1 (${m[1]}) ${m[2]}-${m[3]}` : e164;
-}
-
-// QR code of the sms: link as inline SVG, for people reading on a computer.
-function qrSvg(text) {
-  const { modules } = QRCode.create(text, { errorCorrectionLevel: 'M' });
-  const n = modules.size;
-  let d = '';
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (modules.get(y, x)) d += `M${x + 2} ${y + 2}h1v1h-1z`;
-  return `<svg viewBox="0 0 ${n + 4} ${n + 4}" role="img" aria-label="QR code that opens Messages with ${START_WORD}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 
 export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
@@ -53,6 +43,8 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
 <meta property="og:image" content="${esc(`${publicUrl}/assets/demo-screen.jpg`)}">
 <style>
   * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   html, body { margin: 0; background: #07120f; color: #f5f5f7; }
   body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; line-height: 1.45;
          -webkit-font-smoothing: antialiased; }
@@ -64,7 +56,6 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
          padding: max(22px, env(safe-area-inset-top)) 0 0; }
   .top .brand { display: flex; gap: 7px; align-items: center; }
   .top .brand .ic { font-size: 18px; }
-  .top .pill { font-size: 12px; font-weight: 500; opacity: .6; }
   h1 { font-size: 42px; line-height: 1.02; letter-spacing: -.025em; margin: 34px 0 0; font-weight: 700; }
   .lead { font-size: 17px; opacity: .78; margin: 14px 0 0; }
 
@@ -147,7 +138,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   footer a { color: inherit; }
   @media (prefers-reduced-motion: reduce) { .rip::after { animation: none; } }
 
-  /* Computers and tablets in landscape: two columns, no pinned bar, and a QR code to open Messages on a phone. */
+  /* Computers and tablets in landscape: two columns, no pinned bar, and a link down to the web version. */
   @media (min-width: 960px) {
     /* Let the soft background spread past the content; the page itself clips it. */
     html, body { overflow-x: hidden; }
@@ -164,10 +155,10 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
     .desk { display: block; margin-top: 32px; max-width: 460px; }
     .desk .cta { max-width: 360px; }
     .desk .note { text-align: left; }
-    .scan { display: flex; gap: 16px; align-items: center; margin-top: 18px; padding: 14px; border: 1px solid rgba(255,255,255,.14); }
-    .scan svg { width: 104px; height: 104px; flex: none; }
-    .scan p { margin: 0; font-size: 14px; opacity: .75; }
-    .scan b { display: block; opacity: 1; }
+    .try { display: flex; justify-content: center; gap: 6px; align-items: center; max-width: 360px; min-height: 48px; margin-top: 12px;
+           border: 1px solid rgba(255,255,255,.3); color: inherit; text-decoration: none; font-size: 15px; }
+    .try span { opacity: .7; }
+    .try:hover { border-color: rgba(255,255,255,.6); }
     .steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 0; gap: 16px; }
     .step { grid-template-columns: 1fr; border: 1px solid rgba(255,255,255,.14); padding: 18px; }
     .duo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
@@ -182,7 +173,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   <div class="bl" style="width:280px;height:280px;left:-120px;top:900px;background:#17604a"></div>
   <div class="bl" style="width:320px;height:320px;right:-160px;top:1500px;background:#1c5a6e"></div>
 
-  <div class="top"><div class="brand">${icon('tag')} Hello Tag</div><div class="pill">iMessage · no app</div></div>
+  <div class="top"><div class="brand">${icon('tag')} Hello Tag</div></div>
 
   <section class="hero">
   <div class="copy">
@@ -190,7 +181,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   <p class="lead">Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan. No app, no login.</p>
   ${sms ? `<div class="desk">
     ${button}
-    <div class="scan">${qrSvg(sms)}<p><b>On a computer?</b> Scan with your iPhone camera. Messages opens with ${START_WORD} ready to send.</p></div>
+    <a class="try tap" href="#try"><span>No phone handy?</span> <b>Try the web version →</b></a>
     ${number}
     ${consent}
   </div>` : ''}
@@ -217,7 +208,7 @@ export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
   </ol>
 
   <div class="duo">
-  <section>
+  <section id="try">
   <h2 class="sec">Web preview of the iMessage chat</h2>
   <p class="lede">No phone handy? This box runs the same bot, so you can see the flow here. The real thing happens in iMessage${sms ? ', from the button' : ''}.</p>
   <div class="chat" aria-label="Web preview of the iMessage chat">
@@ -253,6 +244,8 @@ ${
   localStorage.setItem('ht-id', id);
   const log = document.getElementById('log');
   const t = document.getElementById('t');
+  // "Try the web version": scroll down and put the cursor in the message box.
+  document.querySelector('.try')?.addEventListener('click', () => setTimeout(() => t.focus({ preventScroll: true }), 400));
   const err = document.getElementById('err');
 
   // Soft glow from the point you touch, like the card page.
