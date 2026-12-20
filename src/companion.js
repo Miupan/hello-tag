@@ -1,7 +1,7 @@
 // Public companion page: one-tap iMessage button, web tester for judges
 // without an iPhone, and a live redacted mirror of the last 5 turns.
 
-import { START_TEXT } from './brain.js';
+import { START_TEXT, START_WORD } from './brain.js';
 import { icon } from './icons.js';
 
 const esc = (s) =>
@@ -65,7 +65,7 @@ export function renderCompanion({ phone, publicUrl = '' }) {
          background: #fff; color: #000; font-size: 17px; font-weight: 600; text-decoration: none; }
   .cta .ic { font-size: 22px; }
   .note { font-size: 13px; opacity: .55; margin: 10px 0 0; text-align: center; }
-  /* The START button stays at the bottom of the screen while you scroll. */
+  /* The HELLO button stays at the bottom of the screen while you scroll. */
   .dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; pointer-events: none;
           padding: 28px max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
           background: linear-gradient(to top, rgba(7,18,15,.96) 55%, rgba(7,18,15,0)); transition: opacity .2s, transform .2s; }
@@ -116,6 +116,7 @@ export function renderCompanion({ phone, publicUrl = '' }) {
   .empty { font-size: 13px; opacity: .55; margin: 0; }
   footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.14); font-size: 12px; opacity: .55;
            display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  footer a { color: inherit; }
   @media (prefers-reduced-motion: reduce) { .rip::after { animation: none; } }
 </style>
 </head>
@@ -154,7 +155,7 @@ export function renderCompanion({ phone, publicUrl = '' }) {
   <p class="lede">No phone handy? This box runs the same bot, so you can see the flow here. The real thing happens in iMessage${sms ? ', from the button below' : ''}.</p>
   <div class="chat" aria-label="Web preview of the iMessage chat">
     <div class="hd"><div class="av">${icon('tag')}</div><div>Hello Tag<small>Same bot as iMessage</small></div><span class="tagp">Preview</span></div>
-    <div class="log" id="log" aria-live="polite"><div class="hint" id="hint">Type START to begin</div></div>
+    <div class="log" id="log" aria-live="polite"><div class="hint" id="hint">Type ${START_WORD} to begin</div></div>
     <p class="err" id="err"></p>
     <form id="f">
       <input id="t" name="t" autocomplete="off" placeholder="iMessage" aria-label="Message">
@@ -165,13 +166,13 @@ export function renderCompanion({ phone, publicUrl = '' }) {
   <h2 class="sec">Live conversations · last 5, redacted</h2>
   <div class="turns" id="turns"><p class="empty">No conversations yet.</p></div>
 
-  <footer><span>Built for Merry Shipmas</span><span>Linq iMessage · Nebius gpt-oss-120b</span></footer>
+  <footer><span>Built for Merry Shipmas · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></span><span>Linq iMessage · Nebius gpt-oss-120b</span></footer>
 </main>
 ${
   sms
     ? `<div class="dock" id="dock">
-  <a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Text START on iMessage</a>
-  <p class="note">Opens Messages with START ready to send.</p>
+  <a class="cta tap" href="${esc(sms)}">${icon('message-circle')} Say ${START_WORD} on iMessage</a>
+  <p class="note">Opens Messages with ${START_WORD} ready to send.</p>
 </div>`
     : ''
 }
@@ -223,7 +224,7 @@ ${
   document.getElementById('f').addEventListener('submit', async (e) => {
     e.preventDefault();
     const text = t.value.trim();
-    if (!text) { err.textContent = 'Type a message first, like START.'; return; }
+    if (!text) { err.textContent = 'Type a message first, like ${START_WORD}.'; return; }
     document.getElementById('hint')?.remove();
     bubble(log, 'me', text);
     log.scrollTop = log.scrollHeight;

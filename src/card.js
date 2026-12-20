@@ -105,6 +105,7 @@ export async function renderCardPage(card, publicUrl) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#000000">
 <title>${esc(title)} | Hello Tag</title>
 <meta property="og:title" content="${esc(title)}">
@@ -252,7 +253,7 @@ export async function renderCardPage(card, publicUrl) {
       <span class="lb" style="margin-top:6px">ALL LINKS</span>
       <div style="margin-top:6px">${backRows || '<p style="opacity:.7">No links shared.</p>'}</div>
       <a class="add tap" href="${esc(vcfUrl)}">${icon('address-book')}Add to contacts</a>
-      <div class="foot">Made with one text<br>${telemetryLine(card.telemetry)}</div>
+      <div class="foot">Made with <a href="/" style="color:inherit">Hello Tag</a> · <a href="/privacy" style="color:inherit">Privacy</a><br>${telemetryLine(card.telemetry)}</div>
     </section>
   </div>
 </main>

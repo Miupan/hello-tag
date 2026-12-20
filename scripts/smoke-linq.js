@@ -134,7 +134,7 @@ try {
   const home = await fetch(`${base}/`);
   const html = await home.text();
   check('Companion page is 200', home.status === 200);
-  check('One-tap START button with the send-as-is note', html.includes('href="sms:+15550100000?&amp;body=START%20(send%20as%20is%2C%20no%20need%20to%20edit)"'));
+  check('One-tap HELLO button with the send-as-is note', html.includes('href="sms:+15550100000?&amp;body=HELLO%20(send%20as%20is%2C%20no%20need%20to%20edit)"') && html.includes('Say HELLO on iMessage'));
   check('Page says what Hello Tag makes', html.includes('A profile card for every event, by text.'));
   check('Web chat is labelled as a preview of iMessage', html.includes('Web preview of the iMessage chat') && html.includes('>Preview</span>'));
   const demo = await fetch(`${base}/assets/demo-screen.jpg`);

@@ -32,21 +32,34 @@ function open() {
       PRIMARY KEY (person, channel, day)
     );
   `);
+  // Who made each card (hashed sender key), so they can delete their own cards.
+  // Kept outside the card JSON so it is never shown anywhere.
+  try {
+    db.exec('ALTER TABLE cards ADD COLUMN owner TEXT');
+  } catch {
+    // Column already there.
+  }
   return db;
 }
 
-export function createCard({ profile, event, telemetry, channel = null }) {
+export function createCard({ profile, event, telemetry, channel = null, owner = null }) {
   const id = randomBytes(6).toString('base64url');
   const card = { id, profile, event, telemetry, channel, createdAt: new Date().toISOString() };
   open()
-    .prepare('INSERT INTO cards (id, data, created_at) VALUES (?, ?, ?)')
-    .run(id, JSON.stringify(card), card.createdAt);
+    .prepare('INSERT INTO cards (id, data, created_at, owner) VALUES (?, ?, ?, ?)')
+    .run(id, JSON.stringify(card), card.createdAt, owner);
   return card;
 }
 
 export function getCard(id) {
   const row = open().prepare('SELECT data FROM cards WHERE id = ?').get(id);
   return row ? JSON.parse(row.data) : null;
+}
+
+// "DELETE MY CARDS": remove every card this sender made. Returns how many.
+export function deleteCardsBy(owner) {
+  if (!owner) return 0;
+  return Number(open().prepare('DELETE FROM cards WHERE owner = ?').run(owner).changes);
 }
 
 // Days are counted in the owner's time zone (Japan by default).

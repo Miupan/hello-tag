@@ -129,6 +129,8 @@ try {
   const page = await fetch(cardUrl);
   const html = await page.text();
   check('Card page is 200', page.status === 200);
+  check('Card page asks search engines not to index it', html.includes('<meta name="robots" content="noindex, nofollow">'));
+  check('Card back links to the privacy policy', html.includes('href="/privacy"'));
   check('Front shows name, work and event',
     html.includes('Aki Demo') && html.includes('Building tiny iMessage tools') && html.includes('AI Startup Mixer'));
   check('Front has main link and QR', html.includes('Connect on LinkedIn') && html.includes('<svg'));
@@ -171,8 +173,11 @@ try {
   // The landing button's prefilled text works as START, even in the middle of a chat.
   await brain('START', 'button-tester');
   await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'button-tester');
-  const bt = await brain('START (send as is, no need to edit)', 'button-tester');
+  const bt = await brain('HELLO (send as is, no need to edit)', 'button-tester');
   check('Prefilled button text starts over', /link to the event/i.test(bt.replies?.[0] ?? ''), bt.replies?.[0]);
+  await brain(`http://127.0.0.1:${fixturePort}/events/ai-mixer`, 'button-tester');
+  const hi = await brain('hello', 'button-tester');
+  check('HELLO also starts over mid-chat', /link to the event/i.test(hi.replies?.[0] ?? ''), hi.replies?.[0]);
 
   // Review fix: "Tester, building ..." used to make the bot ask for the name again.
   await brain('START', 'first-field-tester');
@@ -180,6 +185,23 @@ try {
   const ff = await brain('Tester, building a hackathon project, github.com/tester', 'first-field-tester');
   check('First part of the answer is taken as the name', ff.card?.profile.name === 'Tester', ff.card?.profile.name ?? ff.replies?.[0]);
   check('No second question for the name', !/What name should go/.test(ff.replies?.join(' ') ?? ''));
+
+  // Only the person who made a card can delete it, by texting DELETE MY CARDS.
+  const ffUrl = `${base}/p/${ff.card?.id}`;
+  const other = await brain('DELETE MY CARDS', 'someone-else');
+  check('Someone else cannot delete the card', /couldn't find any cards/.test(other.replies?.[0] ?? '') && (await fetch(ffUrl)).status === 200);
+  const del = await brain('delete my cards', 'first-field-tester');
+  check('DELETE MY CARDS deletes your card', /Deleted your card/.test(del.replies?.[0] ?? ''), del.replies?.[0]);
+  check('Deleted card link stops working', (await fetch(ffUrl)).status === 404 && (await fetch(`${ffUrl}/card.png`)).status === 404);
+
+  // Terms and privacy pages.
+  const terms = await fetch(`${base}/terms`);
+  const privacy = await fetch(`${base}/privacy`);
+  const privacyHtml = await privacy.text();
+  check('Terms page opens', terms.status === 200 && (await terms.text()).includes('Terms of use'));
+  check('Privacy page opens and explains deleting', privacy.status === 200 && privacyHtml.includes('DELETE MY CARDS'));
+  const landing = await (await fetch(`${base}/`)).text();
+  check('Home page links to terms and privacy', landing.includes('href="/terms"') && landing.includes('href="/privacy"'));
 
   // With no name at all, it still asks, and the follow-up finishes the card.
   await brain('START', 'no-name-tester');

@@ -6,7 +6,7 @@ Send an event link in iMessage. Hello Tag reads the event, asks one question, an
 profile card made for that event: your role, what you're working on, the right links, and a QR
 code to share. No app, no login.
 
-**Try it:** https://hello-tag.up.railway.app/ (tap *Text START on iMessage*, or use *Try it on
+**Try it:** https://hello-tag.up.railway.app/ (tap *Say HELLO on iMessage*, or use *Try it on
 the web* with no iPhone).
 
 Built for Merry Shipmas: Linq *One Text Away* challenge, with the Nebius *Run it on open models*
@@ -14,7 +14,7 @@ Power-Up.
 
 ## How it works
 
-1. **Text `START`.** Hello Tag asks for the event you're going to.
+1. **Text `HELLO`.** Hello Tag asks for the event you're going to.
 2. **Send the event link.** Hello Tag opens the page and an open model works out the event's name,
    its vibe and what kind of event it is:
    - **work** (conferences, hackathons, startup meetups): the card shows *Role · Company*

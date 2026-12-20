@@ -1,5 +1,5 @@
 // The conversation:
-//   START -> ask for event link
+//   HELLO (or START) -> ask for event link
 //   link  -> read event (Nebius #1), ask for name, current work and 1-2 links
 //   answer -> sort it (Nebius #2), make the card, reply with QR + page URL
 // Same brain serves the Linq webhook and POST /api/brain (web tester).
@@ -8,7 +8,7 @@ import { findUrl, readEvent, describeEvent } from './event.js';
 import { parseProfile, looksLikeName, mergeProfiles } from './profile.js';
 import { BUTTON_LABELS } from './fields.js';
 import { warmCardImage } from './cardimage.js';
-import { createCard } from './store.js';
+import { createCard, deleteCardsBy } from './store.js';
 
 const sessions = new Map(); // senderKey -> { step: 'answer' | 'name', event, telemetry, partial? }
 
@@ -73,15 +73,29 @@ function startAnswer(senderKey, event) {
 }
 
 // What the landing page's button puts in the message box. The note tells people
-// they can send it as it is; the bot treats the whole text as START.
-export const START_TEXT = 'START (send as is, no need to edit)';
+// they can send it as it is; the bot treats the whole text as a fresh start.
+// HELLO is the keyword; START still works, as do the button texts, old and new.
+export const START_WORD = 'HELLO';
+export const START_TEXT = `${START_WORD} (send as is, no need to edit)`;
 const squash = (s) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
-const isStart = (msg) => /^start$/i.test(msg) || squash(msg) === squash(START_TEXT);
+const STARTERS = new Set(['hello', 'start', 'hello send as is no need to edit', 'start send as is no need to edit']);
+const isStart = (msg) => STARTERS.has(squash(msg));
+const isDelete = (msg) => squash(msg) === 'delete my cards' || squash(msg) === 'delete my card';
+const deleted = (n) =>
+  n > 0
+    ? `Deleted ${n === 1 ? 'your card' : `your ${n} cards`}. ${n === 1 ? 'Its link no longer works' : 'Their links no longer work'}.`
+    : "I couldn't find any cards made from here. Cards made on or before Dec 20, 2026 can be removed on request: see hello-tag.up.railway.app/privacy";
 
 export async function handleMessage(senderKey, text, publicUrl) {
   const msg = String(text ?? '').trim();
   const session = sessions.get(senderKey);
   const url = findUrl(msg);
+
+  // Delete everything this sender made, at any point in the chat.
+  if (isDelete(msg)) {
+    sessions.delete(senderKey);
+    return { replies: [deleted(deleteCardsBy(senderKey))] };
+  }
 
   // START (or anything before a session exists) asks for the link.
   if (isStart(msg) || (!session && !url)) {
@@ -136,6 +150,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
     const card = createCard({
       profile,
       channel: senderKey.split(':')[0],
+      owner: senderKey,
       event: session.event,
       telemetry: [session.event.telemetry, ...session.telemetry].filter(Boolean),
     });
