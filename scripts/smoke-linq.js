@@ -129,6 +129,9 @@ try {
   const { turns } = await (await fetch(`${base}/api/turns`)).json();
   const mirror = JSON.stringify(turns);
   check('Mirror keeps last 5 turns', turns.length === 5, `${turns.length}`);
+  check('Mirror never quotes the profile answer', !/Aki Demo|aki-demo|aki_builds|tiny iMessage tools/.test(mirror) && mirror.includes('[profile answer: name'), mirror.slice(0, 300));
+  check('Mirror hides card links', !/\/p\/[\w-]{6,}/.test(mirror));
+  check('Mirror still shows START and the event page', mirror.includes('"START"') && mirror.includes('/e/mixer'));
   check('Mirror has no phone numbers or emails',
     !mirror.includes('5550123456') && !mirror.includes('7700') && !mirror.includes('aki@example.com'));
   const home = await fetch(`${base}/`);

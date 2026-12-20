@@ -13,7 +13,11 @@ const TITLE = 'Hello Tag: a profile card for every event, by text';
 const DESCRIPTION =
   "Send an event link. Hello Tag makes a card that fits the event: your role, what you're working on, and the right links. Share it with one scan.";
 
-export function renderCompanion({ phone, publicUrl = '' }) {
+export function renderCompanion({ phone, publicUrl = '', msProjectId = '' }) {
+  // Merry Shipmas counts page visits with its /u.js snippet (a random browser id, nothing else).
+  const visitCounter = /^[\w-]{1,80}$/.test(msProjectId ?? '')
+    ? `<script src="https://app.merryshipmas.com/u.js" data-project="${msProjectId}" async></script>`
+    : '';
   const e164 = /^\+[1-9]\d{6,14}$/.test(phone ?? '') ? phone : null;
   const sms = e164 ? `sms:${e164}?&body=${encodeURIComponent(START_TEXT)}` : null;
 
@@ -264,6 +268,7 @@ ${
   loadTurns();
   setInterval(loadTurns, 5000);
 </script>
+${visitCounter}
 </body>
 </html>`;
 }

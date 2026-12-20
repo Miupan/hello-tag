@@ -116,7 +116,7 @@ export function createApp({ publicUrl, onBackgroundJob = () => {} }) {
       }
 
       if (req.method === 'GET' && path === '/') {
-        return send(res, 200, 'text/html; charset=utf-8', renderCompanion({ phone: process.env.LINQ_PHONE, publicUrl: publicUrl() }));
+        return send(res, 200, 'text/html; charset=utf-8', renderCompanion({ phone: process.env.LINQ_PHONE, publicUrl: publicUrl(), msProjectId: process.env.MS_PROJECT_ID }));
       }
 
       if (req.method === 'GET' && (path === '/terms' || path === '/privacy')) {

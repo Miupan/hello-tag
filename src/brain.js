@@ -86,7 +86,45 @@ const deleted = (n) =>
     ? `Deleted ${n === 1 ? 'your card' : `your ${n} cards`}. ${n === 1 ? 'Its link no longer works' : 'Their links no longer work'}.`
     : "I couldn't find any cards made from here. Cards made on or before Dec 20, 2026 can be removed on request: see hello-tag.up.railway.app/privacy";
 
+// What the public live mirror shows instead of the person's own words.
+// Only keywords, the event page and the event's name are shown as sent;
+// anything that may hold personal details is described, never quoted.
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+export function describeProfile(p) {
+  const parts = [
+    p?.name && 'name',
+    p?.role && 'role',
+    p?.current && "what they're working on",
+    p?.links?.length ? plural(p.links.length, 'link') : null,
+  ].filter(Boolean);
+  return `[profile answer: ${parts.join(', ') || 'no details found'}]`;
+}
+
+function mirrorOf(msg, step, out) {
+  if (isStart(msg) || isDelete(msg)) return msg;
+  const url = findUrl(msg);
+  if (url && (!step || step === 'link' || step === 'eventName')) {
+    try {
+      const u = new URL(url);
+      return `${u.host}${u.pathname === '/' ? '' : u.pathname}`; // no query string or fragment
+    } catch {
+      return '[event link]';
+    }
+  }
+  if (step === 'eventName') return msg; // the event's name, as they told it
+  if (step === 'answer' || step === 'name') return out.card ? describeProfile(out.card.profile) : (out.partial ? describeProfile(out.partial) : '[profile answer]');
+  return '[message]';
+}
+
 export async function handleMessage(senderKey, text, publicUrl) {
+  const step = sessions.get(senderKey)?.step;
+  const out = await respond(senderKey, text, publicUrl);
+  const mirror = mirrorOf(String(text ?? '').trim(), step, out);
+  delete out.partial;
+  return { ...out, mirror };
+}
+
+async function respond(senderKey, text, publicUrl) {
   const msg = String(text ?? '').trim();
   const session = sessions.get(senderKey);
   const url = findUrl(msg);
@@ -144,7 +182,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
       // Keep what we understood and only ask for the missing name.
       session.step = 'name';
       session.partial = profile;
-      return { replies: ['Almost done. What name should go on your tag?'], telemetry: telemetry ? [telemetry] : [] };
+      return { replies: ['Almost done. What name should go on your tag?'], telemetry: telemetry ? [telemetry] : [], partial: profile };
     }
 
     const card = createCard({

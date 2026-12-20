@@ -57,7 +57,9 @@ export function renderPrivacy() {
   <ul>
     <li>Your messages: the event link, and your answer (name, role, what you're working on, links).</li>
     <li>On iMessage, your phone number. It comes with each message from Linq, the service that runs our iMessage number.</li>
-    <li>On the web preview, a random ID that your browser keeps in local storage. There are no cookies, ads or analytics trackers.</li>
+    <li>On the web preview, a random ID that your browser keeps in local storage.</li>
+    <li>When you open our home page, the Merry Shipmas hackathon's visit counter keeps its own random ID in your browser
+      and sends it to Merry Shipmas to count visits. We set no cookies of our own and show no ads.</li>
   </ul>
 
   <h2>How we use it</h2>
@@ -71,9 +73,10 @@ export function renderPrivacy() {
     <li><b>Your card.</b> Your name, role, what you're working on, your links and the event name are saved and shown at
       the card's link, as a page and as a picture. Anyone with the link can see it. We don't list cards anywhere, and we
       ask search engines not to index them.</li>
-    <li><b>Live demo on our home page.</b> The last 5 conversations are shown there. Email addresses and phone numbers
-      are removed first, but names and links you type can appear. They are kept in memory only and disappear when the
-      server restarts.</li>
+    <li><b>Live demo on our home page.</b> The last 5 conversations are shown there so people without an iPhone can see
+      Hello Tag working. Your answer is never quoted: it shows only as a note like "[profile answer: name, role, 2 links]".
+      Only keywords such as START, the event page address and the event's name are shown as sent. Email addresses, phone
+      numbers, profile links, handles and card links are removed. Kept in memory only, gone when the server restarts.</li>
     <li><b>Counting users.</b> We save the scrambled code, the day and the channel (iMessage or web), so we can see how
       many people use Hello Tag. We may share that scrambled code, never your number or messages, with the Merry
       Shipmas hackathon to count users.</li>

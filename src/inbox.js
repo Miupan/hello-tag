@@ -18,7 +18,7 @@ async function converse(channel, person, text, publicUrl) {
   recordTurn({
     channel,
     person,
-    inbound: text,
+    inbound: out.mirror ?? '[message]',
     replies: out.replies,
     latencyMs: Math.round(performance.now() - started),
   });
