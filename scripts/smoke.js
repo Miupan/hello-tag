@@ -180,6 +180,12 @@ try {
   check('Then asks for the profile as usual', (b2.replies?.[0] ?? '').includes('• Your name'));
   const b3 = await brain('Test Demo\nCurator\nlinkedin.com/in/testdemo', 'blocked-tester');
   check('Card is made for the described event', b3.card?.event.eventName === 'Test Art Fair', b3.card?.event.eventName);
+  {
+    const { DONE } = await import('../src/brain.js');
+    const { EVENT_KINDS } = await import('../src/fields.js');
+    check('Every event kind has its own done message', EVENT_KINDS.every((k) => DONE[k]) && new Set(Object.values(DONE)).size === EVENT_KINDS.length);
+    check('Done message matches the event kind', b3.replies?.[0] === DONE[b3.card?.event.kind], b3.replies?.[0]);
+  }
 
   // A hostile page cannot put links or phone numbers into the bot's reply.
   await brain('START', 'hostile-tester');
@@ -217,6 +223,7 @@ try {
   ], { env: process.env }).toString();
   check('Card survives a restart', fromDisk === 'Aki Demo', fromDisk);
 
+  check('Done message fits a work event', /grow your network/.test(r3.replies?.[0] ?? ''), r3.replies?.[0]);
   check('Chat sends the card image', /\/card\.png$/.test(r3.media?.[0] ?? ''), r3.media?.[0]);
   const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   const img = await fetch(r3.media?.[0]);

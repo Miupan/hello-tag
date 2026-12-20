@@ -52,6 +52,13 @@ function askFor(event) {
   ].join('\n');
 }
 
+// Sent with the finished card: what to do with it, in the event's own spirit.
+export const DONE = {
+  work: "Done! Here's your card. Show it to the people you meet and grow your network.",
+  creative: "Done! Here's your card. Show it to the creators you meet and grow your circle.",
+  social: "Done! Here's your card. Show it to the people you meet and make new friends.",
+};
+
 const ASK_EVENT_NAME =
   "That page didn't let me in. What's the event called? A few words about it help too, " +
   'e.g. "Frieze London, an art fair".';
@@ -129,7 +136,7 @@ export async function handleMessage(senderKey, text, publicUrl) {
     warmCardImage(card, publicUrl);
     const cardUrl = `${publicUrl}/p/${card.id}`;
     return {
-      replies: ['Done! Here is your card. Show its QR at the event.', cardUrl],
+      replies: [DONE[session.event.kind] ?? DONE.work, cardUrl],
       media: [`${cardUrl}/card.png`],
       telemetry: telemetry ? [telemetry] : [],
       card,
